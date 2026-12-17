@@ -1,19 +1,19 @@
 USE checklist_mgmt;
 
 INSERT INTO users (employee_id, full_name, email, phone, department, designation, company_name, password_hash, recovery_code_hash, recovery_code_expires_at, recovery_code_generated_at, role, is_active) VALUES
-('EMP-ADM-001', 'Alicia Morgan', 'admin@checklist.local', '555-0101', 'Administration', 'System Administrator', NULL,
+(NULL, 'Alicia Morgan', 'admin@checklist.local', '555-0101', 'Administration', 'System Administrator', NULL,
  'pbkdf2$65536$tyzbFWJAvrQldKqG8b+sKA==$sgxbVqsAVWH6R620BYGL1bW91vVQp7/EVI21oS+uTRE=', NULL, NULL, NULL, 'ADMIN', 1),
-('EMP-MGR-001', 'Daniel Carter', 'manager@checklist.local', '555-0102', 'Quality Operations', 'Compliance Manager', NULL,
+(NULL, 'Daniel Carter', 'manager@checklist.local', '555-0102', 'Quality Operations', 'Compliance Manager', NULL,
  'pbkdf2$65536$Lfo3e1ycXj7Cei78WVOdjA==$nLvKqHKEAUX8j9hJYDuhrh5dRzD+PxLG2KZAH1rOC20=', NULL, NULL, NULL, 'MANAGER', 1),
-('EMP-MGR-002', 'Priya Shah', 'priya.shah@checklist.local', '555-0104', 'Quality Operations', 'Senior QA Manager', NULL,
+(NULL, 'Priya Shah', 'priya.shah@checklist.local', '555-0104', 'Quality Operations', 'Senior QA Manager', NULL,
  'pbkdf2$65536$Lfo3e1ycXj7Cei78WVOdjA==$nLvKqHKEAUX8j9hJYDuhrh5dRzD+PxLG2KZAH1rOC20=', NULL, NULL, NULL, 'MANAGER', 1),
-('EMP-EMP-001', 'Ethan Brooks', 'employee@checklist.local', '555-0103', 'Quality Operations', 'QA Associate', NULL,
+('EMP001', 'Ethan Brooks', 'employee@checklist.local', '555-0103', 'Quality Operations', 'QA Associate', NULL,
  'pbkdf2$65536$iRAaRfgQhDi7UQWzJkWVBg==$ROx3/PcG5ekTNC2+5tSJruMgam//V9JcqCIbZQjp+mM=', NULL, NULL, NULL, 'EMPLOYEE', 1),
-('EMP-EMP-002', 'Maya Lin', 'maya.lin@checklist.local', '555-0105', 'Regulatory Affairs', 'Documentation Specialist', NULL,
+('EMP002', 'Maya Lin', 'maya.lin@checklist.local', '555-0105', 'Regulatory Affairs', 'Documentation Specialist', NULL,
  'pbkdf2$65536$iRAaRfgQhDi7UQWzJkWVBg==$ROx3/PcG5ekTNC2+5tSJruMgam//V9JcqCIbZQjp+mM=', NULL, NULL, NULL, 'EMPLOYEE', 1),
-('EMP-EMP-003', 'Jordan Lee', 'jordan.lee@checklist.local', '555-0106', 'Quality Operations', 'QA Analyst', NULL,
+('EMP003', 'Jordan Lee', 'jordan.lee@checklist.local', '555-0106', 'Quality Operations', 'QA Analyst', NULL,
  'pbkdf2$65536$iRAaRfgQhDi7UQWzJkWVBg==$ROx3/PcG5ekTNC2+5tSJruMgam//V9JcqCIbZQjp+mM=', NULL, NULL, NULL, 'EMPLOYEE', 0),
-('EMP-CLI-001', 'Olivia Bennett', 'client@checklist.local', '555-0201', 'Client', 'Compliance Lead', 'Northwind Labs',
+(NULL, 'Olivia Bennett', 'client@checklist.local', '555-0201', 'Client', 'Compliance Lead', 'Northwind Labs',
  'pbkdf2$65536$h6HmH45stW8pxsu7jF8tRw==$Vty+AEioJL+/FgJx5MYimWxOkrakSrol+tA/Xl8D9Po=', NULL, NULL, NULL, 'CLIENT', 1);
 
 -- Demo projects (owned by Daniel Carter manager_id will resolve by email in app-agnostic SQL via subselect)
@@ -47,3 +47,6 @@ INSERT INTO activity_logs (user_id, action, entity_type, entity_id, description)
 ((SELECT id FROM users WHERE email='admin@checklist.local'), 'PROJECT_CREATED', 'PROJECT', (SELECT id FROM projects WHERE project_code='PRJ-2026-0001'), 'Created project PRJ-2026-0001 (Vendor Qualification Program)'),
 ((SELECT id FROM users WHERE email='manager@checklist.local'), 'PROJECT_STATUS_CHANGED', 'PROJECT', (SELECT id FROM projects WHERE project_code='PRJ-2026-0001'), 'Status changed to In Progress'),
 ((SELECT id FROM users WHERE email='admin@checklist.local'), 'PROJECT_CREATED', 'PROJECT', (SELECT id FROM projects WHERE project_code='PRJ-2026-0002'), 'Created project PRJ-2026-0002 (Change Control Readiness)');
+
+-- Employees EMP001-EMP003 exist, so the next one is EMP004
+UPDATE id_sequences SET next_val = 4 WHERE name = 'employee';

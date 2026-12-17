@@ -1,30 +1,5 @@
-# macOS
-.DS_Store
-
-# Maven build output
 target/
-
-# Java compiled files
-*.class
-*.jar
-*.war
-
-# Logs
-*.log
-logs/
-
-# Environment variables and secrets
-.env
-.env.*
-!.env.example
-secrets/
-config/local/
-
-# IDE local settings
-.idea/
-.vscode/settings.json
-
-# Temporary files
-*.tmp
-*.bak
-src/main/resources/db.properties
+__pycache__/
+*.pyc
+config/local.env
+.DS_Store

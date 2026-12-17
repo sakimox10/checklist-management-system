@@ -3,7 +3,6 @@ package com.checklist.controller;
 import com.checklist.model.Role;
 import com.checklist.model.User;
 import com.checklist.service.AuthService;
-import com.checklist.service.PasswordResetService;
 import com.checklist.service.UserService;
 import com.checklist.util.FlashUtil;
 import com.checklist.util.ValidationUtil;
@@ -18,7 +17,6 @@ import java.util.Map;
 @WebServlet(name = "AdminUsersServlet", urlPatterns = {"/admin/users", "/admin/users/*"})
 public class AdminUsersServlet extends HttpServlet {
     private final UserService userService = new UserService();
-    private final PasswordResetService resetService = new PasswordResetService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -73,43 +71,41 @@ public class AdminUsersServlet extends HttpServlet {
             Map<String, String> p = paramMap(req);
             UserService.Result r = userService.update(actor, id, p);
             if (!r.ok) {
+                User current = userService.getUserDao().findById(id).orElse(null);
+                if (current == null) { resp.sendError(404); return; }
+                Map<String, String> form = formFor(current);
+                // keep what the admin typed in the editable fields
+                for (String k : List.of("phone", "department", "designation", "companyName", "employeeId")) {
+                    if (p.get(k) != null) form.put(k, p.get(k));
+                }
                 req.setAttribute("activeNav", "users");
                 req.setAttribute("mode", "edit");
                 req.setAttribute("formAction", req.getContextPath() + "/admin/users/" + id + "/edit");
                 req.setAttribute("errorMessage", r.message);
-                req.setAttribute("form", p);
+                req.setAttribute("form", form);
                 req.setAttribute("userId", id);
                 req.getRequestDispatcher("/WEB-INF/views/admin/user-form.jsp").forward(req, resp);
                 return;
             }
-            FlashUtil.set(req.getSession(), "success", r.message);
+            boolean noChange = UserService.MSG_NO_CHANGES.equals(r.message);
+            FlashUtil.set(req.getSession(), noChange ? "info" : "success", r.message);
+            if (noChange) { resp.sendRedirect(req.getContextPath() + "/admin/users/" + id + "/edit"); return; }
             resp.sendRedirect(req.getContextPath() + "/admin/users/" + id);
             return;
         }
         if (path.matches("^/\\d+/status$")) {
             long id = Long.parseLong(path.split("/")[1]);
             boolean active = "true".equals(req.getParameter("active"));
-            UserService.Result r = userService.toggleStatus(actor, id, active);
+            UserService.Result r = active
+                    ? userService.activate(actor, id)
+                    : userService.deactivate(actor, id, req.getParameter("reason"));
             FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
             String returnTo = req.getParameter("returnTo");
-            if (returnTo != null && returnTo.startsWith("/admin/users")) {
+            if (returnTo != null && returnTo.startsWith("/admin/users") && !returnTo.contains("//") && !returnTo.contains("\\")) {
                 resp.sendRedirect(req.getContextPath() + returnTo);
             } else {
                 resp.sendRedirect(req.getContextPath() + "/admin/users");
             }
-            return;
-        }
-        if (path.matches("^/\\d+/recovery-code$")) {
-            long id = Long.parseLong(path.split("/")[1]);
-            PasswordResetService.Result r = resetService.generateRecoveryCode(actor, id);
-            if (r.ok) {
-                req.getSession().setAttribute("recoveryCodeOnce", r.code);
-                req.getSession().setAttribute("recoveryCodeForUserId", id);
-                FlashUtil.set(req.getSession(), "success", r.message);
-            } else {
-                FlashUtil.set(req.getSession(), "error", r.message);
-            }
-            resp.sendRedirect(req.getContextPath() + "/admin/users/" + id);
             return;
         }
         resp.sendError(404);
@@ -135,16 +131,7 @@ public class AdminUsersServlet extends HttpServlet {
         if (u == null) { resp.sendError(404); return; }
         req.setAttribute("userRecord", u);
         req.setAttribute("activities", userService.getLogDao().recentForEntity("USER", id, 10));
-        HttpSession session = req.getSession(false);
-        if (session != null) {
-            Object code = session.getAttribute("recoveryCodeOnce");
-            Object forId = session.getAttribute("recoveryCodeForUserId");
-            if (code != null && forId instanceof Long && ((Long) forId) == id) {
-                req.setAttribute("recoveryCodeOnce", code);
-            }
-            session.removeAttribute("recoveryCodeOnce");
-            session.removeAttribute("recoveryCodeForUserId");
-        }
+        req.setAttribute("statusHistory", userService.getHistoryDao().forUser(id));
         req.getRequestDispatcher("/WEB-INF/views/admin/user-view.jsp").forward(req, resp);
     }
 
@@ -154,7 +141,13 @@ public class AdminUsersServlet extends HttpServlet {
         req.setAttribute("mode", "edit");
         req.setAttribute("formAction", req.getContextPath() + "/admin/users/" + id + "/edit");
         req.setAttribute("userId", id);
-        java.util.Map<String, String> form = new java.util.HashMap<>();
+        Map<String, String> form = formFor(u);
+        req.setAttribute("form", form);
+        req.getRequestDispatcher("/WEB-INF/views/admin/user-form.jsp").forward(req, resp);
+    }
+
+    private Map<String, String> formFor(User u) {
+        Map<String, String> form = new java.util.HashMap<>();
         form.put("fullName", u.getFullName());
         form.put("email", u.getEmail());
         form.put("phone", u.getPhone());
@@ -164,8 +157,7 @@ public class AdminUsersServlet extends HttpServlet {
         form.put("companyName", u.getCompanyName());
         form.put("role", u.getRole().name());
         form.put("status", u.isActive() ? "ACTIVE" : "INACTIVE");
-        req.setAttribute("form", form);
-        req.getRequestDispatcher("/WEB-INF/views/admin/user-form.jsp").forward(req, resp);
+        return form;
     }
 
     private Map<String, String> paramMap(HttpServletRequest req) {

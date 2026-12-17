@@ -20,6 +20,7 @@ public final class RecoveryCodeUtil {
 
     public static String normalize(String code) {
         if (code == null) return "";
-        return code.trim().toUpperCase().replaceAll("\\s+", "");
+        // accept "abcd-efgh-jkmn", "ABCDEFGHJKMN" or "abcd efgh jkmn" alike
+        return code.toUpperCase().replaceAll("[^A-Z0-9]", "");
     }
 }

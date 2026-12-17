@@ -17,7 +17,11 @@ public class LogoutServlet extends HttpServlet {
         HttpSession session = req.getSession(false);
         if (session != null) {
             User u = (User) session.getAttribute(AuthService.SESSION_USER);
-            if (u != null) logDao.log(u.getId(), "LOGOUT", "USER", u.getId(), "User logged out");
+            if (u != null) {
+                logDao.log(u.getId(), "LOGOUT", "USER", u.getId(), "User logged out");
+                new com.checklist.service.AuditService().entry(u, "LOGOUT", com.checklist.service.AuditService.M_AUTH)
+                        .record("USER", u.getId()).details("Signed out").write();
+            }
             session.invalidate();
         }
         resp.sendRedirect(req.getContextPath() + "/login?logout=1");

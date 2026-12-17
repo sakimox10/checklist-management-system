@@ -1,0 +1,53 @@
+PASS disallowed extension refused
+PASS content not matching .pdf refused
+PASS HTML disguised as .txt refused
+PASS file over 10 MB refused with message
+PASS empty file refused
+PASS rejected uploads audited as FAILED
+PASS no files left behind by rejected uploads
+PASS upload without CSRF token refused
+PASS valid PDF uploaded
+PASS folder part stripped from original name
+PASS stored under random name, not original
+PASS file stored outside the web app
+PASS size and SHA-256 recorded
+PASS employee cannot make a document client-visible
+PASS upload audited
+PASS no web-reachable copy
+PASS holder downloads document
+PASS download is an attachment with nosniff
+PASS download audited
+PASS team member who is not holder or uploader cannot download
+PASS manager of another project cannot download
+PASS project manager downloads
+PASS admin downloads
+PASS client blocked from internal download URL
+PASS missing version gives 404
+PASS junk version number refused
+PASS new version uploaded
+PASS old version kept
+PASS version 1 still downloadable
+PASS latest is version 2
+PASS My Uploads lists both versions
+PASS non-holder employee cannot upload
+PASS non-holder employee cannot add a version
+PASS evidence item submits once a document exists
+PASS employee cannot change evidence while in review
+PASS manager marks document shareable
+PASS client does not see document before approval
+PASS client download refused before approval
+PASS client sees approved document
+PASS client page shows progress and item status
+PASS client page hides internal-only item
+PASS client page shows no employee names or comments
+PASS client downloads approved document
+PASS other client (same company) cannot download
+PASS document id under the wrong project refused
+PASS client loses access when made internal again
+PASS visibility changes audited
+PASS approved evidence is locked
+PASS manager uploads PNG to an item
+PASS item page lists document with versions
+PASS tampered stored name is not served
+
+51 of 51 checks passed

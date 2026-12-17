@@ -52,10 +52,63 @@
                         <div class="card-body">
                             <p style="margin:0 0 10px;"><strong>Status:</strong> <span class="badge badge-${fn:toLowerCase(project.status.name())}"><c:out value="${project.status.label}"/></span></p>
                             <p style="margin:0 0 10px;"><strong>Priority:</strong> <span class="badge badge-${fn:toLowerCase(project.priority.name())}"><c:out value="${project.priority.label}"/></span></p>
+                            <p style="margin:0 0 6px;"><strong>Checklist progress:</strong> ${progressPercent}%</p>
+                            <div class="progress-bar" style="margin-bottom:12px;"><span style="width:${progressPercent}%"></span></div>
                             <p style="margin:0;color:#5a6a7a;font-size:13px;">For questions about this project, please contact your compliance/quality representative.</p>
                         </div>
                     </div>
+                    <div class="detail-card" style="margin-top:20px;">
+                        <div class="card-header"><div><h3>Timeline</h3><p>Approved and completed checklist items.</p></div></div>
+                        <div class="card-body">
+                            <c:choose>
+                                <c:when test="${empty timeline}"><p class="muted small" style="margin:0;">Nothing approved yet.</p></c:when>
+                                <c:otherwise><ul class="activity-list">
+                                    <c:forEach var="t" items="${timeline}"><li class="activity-item"><div class="activity-dot"></div><div>
+                                        <p class="activity-title"><c:out value="${t.title}"/></p>
+                                        <div class="activity-meta"><c:out value="${t.status.label}"/> &middot; <c:out value="${t.reviewedAtText}"/></div></div></li></c:forEach>
+                                </ul></c:otherwise>
+                            </c:choose>
+                        </div>
+                    </div>
                 </div>
+            </div>
+
+            <div class="detail-card" style="margin-top:20px;">
+                <div class="card-header"><div><h3>Checklist status</h3><p>${progress[1]} of ${progress[0] - progress[2]} applicable items approved or completed.</p></div></div>
+                <c:choose>
+                    <c:when test="${empty clientItems}"><div class="empty-state"><p>No checklist items are shared for this project yet.</p></div></c:when>
+                    <c:otherwise>
+                        <div class="table-wrap"><table>
+                            <thead><tr><th>Section</th><th>Item</th><th>Status</th><th>Due</th></tr></thead>
+                            <tbody>
+                            <c:forEach var="it" items="${clientItems}">
+                                <tr><td><c:out value="${it.section}"/></td><td><c:out value="${it.title}"/></td>
+                                    <td><span class="badge st-${it.statusCss}"><c:out value="${it.status.label}"/></span></td>
+                                    <td><c:out value="${it.dueDateText}"/></td></tr>
+                            </c:forEach>
+                            </tbody>
+                        </table></div>
+                    </c:otherwise>
+                </c:choose>
+            </div>
+
+            <div class="detail-card" style="margin-top:20px;" id="documents">
+                <div class="card-header"><div><h3>Approved documents</h3><p>Documents shared with you once the related item was approved.</p></div></div>
+                <c:choose>
+                    <c:when test="${empty clientDocuments}"><div class="empty-state"><p>No documents have been shared yet.</p></div></c:when>
+                    <c:otherwise>
+                        <div class="table-wrap"><table>
+                            <thead><tr><th>Document</th><th>Checklist item</th><th>Version</th><th>Size</th><th></th></tr></thead>
+                            <tbody>
+                            <c:forEach var="d" items="${clientDocuments}">
+                                <tr><td><c:out value="${d.title}"/><div class="small muted"><c:out value="${d.latest.originalName}"/></div></td>
+                                    <td><c:out value="${d.itemTitle}"/></td><td>v${d.currentVersion}</td><td><c:out value="${d.latest.sizeText}"/></td>
+                                    <td><a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/client/projects/${project.id}/documents/${d.id}">Download</a></td></tr>
+                            </c:forEach>
+                            </tbody>
+                        </table></div>
+                    </c:otherwise>
+                </c:choose>
             </div>
         </main>
     </div>

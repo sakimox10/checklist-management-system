@@ -12,6 +12,8 @@ import java.util.Optional;
 
 public class UserDao {
 
+    public User mapRow(ResultSet rs) throws SQLException { return map(rs); }
+
     private User map(ResultSet rs) throws SQLException {
         User u = new User();
         u.setId(rs.getLong("id"));
@@ -192,50 +194,24 @@ public class UserDao {
     }
 
     public String nextEmployeeId() {
-        // Employees only: EMP001, EMP002, ... Never reuse (sequence table; fallback to max scan).
-        String prefix = "EMP";
+        // Employees only: EMP001, EMP002, ... id_sequences.next_val is the next number to hand out.
+        // SELECT ... FOR UPDATE locks the row so two admins saving at once cannot get the same number.
         try (Connection c = DbUtil.getConnection()) {
             c.setAutoCommit(false);
             try {
-                // Preferred: monotonic sequence (never reused, even after deletion)
-                try (PreparedStatement ps = c.prepareStatement(
-                        "INSERT INTO id_sequences(name,next_val) VALUES('employee', 2) " +
-                        "ON DUPLICATE KEY UPDATE next_val = LAST_INSERT_ID(next_val + 1)");
-                     PreparedStatement sel = c.prepareStatement("SELECT LAST_INSERT_ID()")) {
-                    ps.executeUpdate();
-                    try (ResultSet rs = sel.executeQuery()) {
-                        if (rs.next()) {
-                            int n = rs.getInt(1);
-                            c.commit();
-                            String candidate = prefix + String.format("%03d", n);
-                            // extremely defensive (should not happen): bump if somehow occupied
-                            while (employeeIdExists(candidate)) { n++; candidate = prefix + String.format("%03d", n); }
-                            // keep sequence ahead
-                            try (Connection c2 = DbUtil.getConnection(); PreparedStatement up = c2.prepareStatement(
-                                    "UPDATE id_sequences SET next_val = GREATEST(next_val, ?) WHERE name='employee'")) {
-                                up.setInt(1, n + 1); up.executeUpdate();
-                            } catch (Exception ignored) {}
-                            return candidate;
-                        }
-                    }
-                } catch (SQLException seqMissing) {
-                    // fallback below
+                int n;
+                try (PreparedStatement sel = c.prepareStatement("SELECT next_val FROM id_sequences WHERE name='employee' FOR UPDATE");
+                     ResultSet rs = sel.executeQuery()) {
+                    n = rs.next() ? rs.getInt(1) : maxEmployeeNumber(c) + 1;
                 }
-
-                String sql = "SELECT employee_id FROM users WHERE employee_id REGEXP '^EMP[0-9]+$'";
-                int max = 0;
-                try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        String last = rs.getString(1);
-                        if (last == null || last.length() <= prefix.length()) continue;
-                        String num = last.substring(prefix.length());
-                        try { int n = Integer.parseInt(num); if (n > max) max = n; } catch (NumberFormatException ignored) { }
-                    }
+                while (employeeIdTaken(String.format("EMP%03d", n), null)) n++; // never reuse an ID, even a retired one
+                try (PreparedStatement up = c.prepareStatement(
+                        "INSERT INTO id_sequences(name, next_val) VALUES('employee', ?) ON DUPLICATE KEY UPDATE next_val = VALUES(next_val)")) {
+                    up.setInt(1, n + 1);
+                    up.executeUpdate();
                 }
-                int next = max + 1;
-                while (employeeIdExists(prefix + String.format("%03d", next))) next++;
                 c.commit();
-                return prefix + String.format("%03d", next);
+                return String.format("EMP%03d", n);
             } catch (SQLException e) {
                 c.rollback();
                 throw e;
@@ -245,6 +221,97 @@ public class UserDao {
         } catch (SQLException e) {
             throw new RuntimeException("Failed to generate employee ID", e);
         }
+    }
+
+    private int maxEmployeeNumber(Connection c) throws SQLException {
+        int max = 0;
+        try (PreparedStatement ps = c.prepareStatement("SELECT employee_id FROM users WHERE employee_id REGEXP '^EMP[0-9]+$'");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                try { max = Math.max(max, Integer.parseInt(rs.getString(1).substring(3))); } catch (NumberFormatException ignored) { }
+            }
+        }
+        return max;
+    }
+
+    /** True when the ID belongs to another user now, or was ever issued to another user (IDs are never reused). */
+    public boolean employeeIdTaken(String employeeId, Long excludeUserId) {
+        String sql = "SELECT (SELECT COUNT(*) FROM users WHERE employee_id = ? AND (? IS NULL OR id <> ?)) + " +
+                "(SELECT COUNT(*) FROM employee_id_registry WHERE employee_id = ? AND (? IS NULL OR user_id <> ?))";
+        try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, employeeId);
+            setNullableLong(ps, 2, excludeUserId); setNullableLong(ps, 3, excludeUserId);
+            ps.setString(4, employeeId);
+            setNullableLong(ps, 5, excludeUserId); setNullableLong(ps, 6, excludeUserId);
+            try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1) > 0; }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to check employee ID", e);
+        }
+    }
+
+    /** Records an issued Employee ID and keeps the sequence ahead of any manually entered number. */
+    public void registerEmployeeId(String employeeId, long userId) {
+        try (Connection c = DbUtil.getConnection()) {
+            try (PreparedStatement ps = c.prepareStatement("INSERT IGNORE INTO employee_id_registry (employee_id, user_id) VALUES (?,?)")) {
+                ps.setString(1, employeeId); ps.setLong(2, userId); ps.executeUpdate();
+            }
+            if (employeeId.matches("^EMP\\d+$")) {
+                int n = Integer.parseInt(employeeId.substring(3));
+                try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT INTO id_sequences(name, next_val) VALUES('employee', ?) ON DUPLICATE KEY UPDATE next_val = GREATEST(next_val, VALUES(next_val))")) {
+                    ps.setInt(1, n + 1); ps.executeUpdate();
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to register employee ID", e);
+        }
+    }
+
+    public void retireEmployeeId(String employeeId) {
+        if (employeeId == null) return;
+        try (Connection c = DbUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement("UPDATE employee_id_registry SET retired_at = NOW() WHERE employee_id = ? AND retired_at IS NULL")) {
+            ps.setString(1, employeeId); ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to retire employee ID", e);
+        }
+    }
+
+    /** Admin edit: only the permitted fields. Name, email and role are never changed here. */
+    public void updateEditableFields(long id, String phone, String department, String designation, String companyName, String employeeId) {
+        String sql = "UPDATE users SET phone=?, department=?, designation=?, company_name=?, employee_id=? WHERE id=?";
+        try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, nullIfBlank(phone));
+            ps.setString(2, department);
+            ps.setString(3, designation);
+            ps.setString(4, nullIfBlank(companyName));
+            ps.setString(5, nullIfBlank(employeeId));
+            ps.setLong(6, id);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1062) throw new DuplicateEmployeeIdException();
+            throw new RuntimeException("Failed to update user: " + e.getMessage(), e);
+        }
+    }
+
+    public static class DuplicateEmployeeIdException extends RuntimeException {
+        public DuplicateEmployeeIdException() { super("duplicate employee id"); }
+    }
+
+    public List<User> findActiveByRole(Role role) {
+        List<User> out = new ArrayList<>();
+        String sql = "SELECT * FROM users WHERE role=? AND is_active=1 ORDER BY full_name";
+        try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, role.name());
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) out.add(map(rs)); }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to list users by role", e);
+        }
+        return out;
+    }
+
+    private static void setNullableLong(PreparedStatement ps, int i, Long v) throws SQLException {
+        if (v == null) ps.setNull(i, Types.BIGINT); else ps.setLong(i, v);
     }
 
     public boolean employeeIdExists(String employeeId) {
@@ -300,14 +367,16 @@ public class UserDao {
     public int countActive() { return count("SELECT COUNT(*) FROM users WHERE is_active=1"); }
     public int countInactive() { return count("SELECT COUNT(*) FROM users WHERE is_active=0"); }
     public int countByRole(Role role) {
-        String sql = "SELECT COUNT(*) FROM users WHERE role='" + role.name() + "'";
-        return count(sql);
+        return count("SELECT COUNT(*) FROM users WHERE role=?", role.name());
+    }
+    public int countActiveByRole(Role role) {
+        return count("SELECT COUNT(*) FROM users WHERE role=? AND is_active=1", role.name());
     }
 
-    private int count(String sql) {
-        try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
-            rs.next();
-            return rs.getInt(1);
+    private int count(String sql, Object... params) {
+        try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) ps.setObject(i + 1, params[i]);
+            try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1); }
         } catch (SQLException e) {
             throw new RuntimeException("Failed count query", e);
         }

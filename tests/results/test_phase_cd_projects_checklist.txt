@@ -1,0 +1,83 @@
+PASS second client created
+PASS second client can sign in
+PASS same-company client does not see another client's project
+PASS same-company client gets 403/404 on project 1
+PASS linked client sees project 1
+PASS client cannot open an unlinked project
+PASS project form has client account select
+PASS employee not on team cannot open project
+PASS manager adds employee to team
+PASS second employee added
+PASS inactive employee cannot be added
+PASS client cannot be added to team
+PASS team change audited
+PASS other manager cannot change project 1 team
+PASS team member can open project
+PASS employee still blocked from other projects
+PASS manager blocked from templates
+PASS admin creates template
+PASS duplicate template name refused
+PASS four steps added
+PASS step deactivated
+PASS step moved up
+PASS template no-change message
+PASS template changes audited
+PASS template page lists sections and steps
+PASS template applied: 3 active steps copied
+PASS inactive step not copied
+PASS same template cannot be applied twice
+PASS other manager cannot apply template to project 1
+PASS custom item added
+PASS checklist tab shows items and progress
+PASS simultaneous claims: exactly one winner
+PASS second claim refused with message
+PASS claim stored as self allocation
+PASS self-claimed item can be released
+PASS 10 more simultaneous-claim races: one winner each time
+PASS manager assigns item to team member
+PASS cannot assign to a non-employee
+PASS manager-assigned item cannot be released by employee
+PASS non-holder cannot start item
+PASS cannot remove member who holds open items
+PASS holder starts work
+PASS evidence-required item cannot be submitted without a document
+PASS holder submits for review
+PASS submission note stored as comment
+PASS reassignment blocked while waiting for review
+PASS employee cannot approve
+PASS manager of another project cannot approve
+PASS reviewer takes item into review
+PASS request changes needs a real comment
+PASS changes requested
+PASS employee sees reviewer comment
+PASS employee does not see internal audit trail
+PASS item shows under Changes Requested
+PASS approved after resubmission
+PASS two review records kept
+PASS manager marks completed
+PASS completed item cannot be edited
+PASS not applicable needs a reason
+PASS marked not applicable with reason
+PASS progress counts approved over applicable (1 of 3 = 33%)
+PASS reopened item back to Open
+PASS item edit with no change shows message
+PASS item edit saves and audits
+PASS client blocked from internal item page
+PASS client cannot post to checklist
+PASS manager of another project cannot open item
+PASS team member can read item
+PASS manager cannot self-claim
+PASS claim without CSRF token refused
+PASS comment text is escaped
+PASS open redirect through returnTo refused
+PASS archived project: claims refused
+PASS archived project hidden from employee
+PASS archived project hidden from client
+PASS restore keeps checklist
+PASS page renders: /employee/home
+PASS page renders: /employee/projects
+PASS page renders: /admin/templates
+PASS page renders: /manager/projects/1
+PASS page renders: /checklist/items/4
+
+81 of 81 checks passed

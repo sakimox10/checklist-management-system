@@ -97,7 +97,16 @@
                                     <input class="form-control" type="text" id="clientPhone" name="clientPhone" value="<c:out value='${form.clientPhone}'/>" placeholder="e.g. 555-0100">
                                     <div class="field-error"></div>
                                 </div>
-                                <div></div>
+                                <div class="form-group">
+                                    <label class="form-label" for="clientUserId">Client account <span class="muted">(gives the client portal access)</span></label>
+                                    <select class="form-select" id="clientUserId" name="clientUserId">
+                                        <option value="">No client account linked</option>
+                                        <c:forEach var="cl" items="${clients}">
+                                            <option value="${cl.id}" ${form.clientUserId == cl.id.toString() ? 'selected' : ''}><c:out value="${cl.companyName}"/> &ndash; <c:out value="${cl.fullName}"/> (<c:out value="${cl.email}"/>)</option>
+                                        </c:forEach>
+                                    </select>
+                                    <div class="form-hint">Only the linked client account can see this project. When you pick one, its company, contact name, email and phone are used for the client fields.</div>
+                                </div>
                             </div>
                         </div>
 

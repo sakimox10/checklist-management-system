@@ -76,6 +76,22 @@ public class ActivityLogDao {
         return out;
     }
 
+    public List<ActivityLog> recentForManagerProjects(long managerId, int limit) {
+        String sql = "SELECT a.*, u.full_name AS actor_name FROM activity_logs a LEFT JOIN users u ON a.user_id=u.id " +
+                "JOIN projects p ON a.entity_type='PROJECT' AND a.entity_id=p.id WHERE p.manager_id=? ORDER BY a.created_at DESC LIMIT ?";
+        List<ActivityLog> out = new ArrayList<>();
+        try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, managerId);
+            ps.setInt(2, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) out.add(map(rs));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to load activity logs", e);
+        }
+        return out;
+    }
+
     private List<ActivityLog> query(String sql, int limit) {
         List<ActivityLog> out = new ArrayList<>();
         try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {

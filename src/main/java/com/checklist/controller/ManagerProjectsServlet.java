@@ -50,6 +50,7 @@ public class ManagerProjectsServlet extends HttpServlet {
                 req.setAttribute("errorMessage", r.message);
                 req.setAttribute("form", p);
                 req.setAttribute("managers", projectService.getUserDao().findManagers());
+                req.setAttribute("clients", projectService.getUserDao().findActiveByRole(com.checklist.model.Role.CLIENT));
                 req.setAttribute("generatedCode", projectService.getProjectDao().nextProjectCode());
                 req.getRequestDispatcher("/WEB-INF/views/manager/project-form.jsp").forward(req, resp);
                 return;
@@ -74,6 +75,7 @@ public class ManagerProjectsServlet extends HttpServlet {
                 req.setAttribute("projectId", id);
                 req.setAttribute("projectCode", existing.getProjectCode());
                 req.setAttribute("managers", projectService.getUserDao().findManagers());
+                req.setAttribute("clients", projectService.getUserDao().findActiveByRole(com.checklist.model.Role.CLIENT));
                 req.getRequestDispatcher("/WEB-INF/views/manager/project-form.jsp").forward(req, resp);
                 return;
             }
@@ -105,6 +107,21 @@ public class ManagerProjectsServlet extends HttpServlet {
             ProjectService.Result r = projectService.unarchive(actor, id);
             FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
             resp.sendRedirect(req.getContextPath() + "/manager/projects/" + id);
+            return;
+        }
+        if (path.matches("^/\\d+/members$")) {
+            long id = Long.parseLong(path.split("/")[1]);
+            ProjectService.Result r = projectService.addMember(actor, id, ValidationUtil.parseLong(req.getParameter("userId")));
+            FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
+            resp.sendRedirect(req.getContextPath() + "/manager/projects/" + id + "#team");
+            return;
+        }
+        if (path.matches("^/\\d+/members/\\d+/remove$")) {
+            String[] parts = path.split("/");
+            long id = Long.parseLong(parts[1]);
+            ProjectService.Result r = projectService.removeMember(actor, id, Long.parseLong(parts[3]));
+            FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
+            resp.sendRedirect(req.getContextPath() + "/manager/projects/" + id + "#team");
             return;
         }
         resp.sendError(404);
@@ -141,6 +158,7 @@ public class ManagerProjectsServlet extends HttpServlet {
         req.setAttribute("mode", "create");
         req.setAttribute("formAction", req.getContextPath() + "/manager/projects");
         req.setAttribute("managers", projectService.getUserDao().findManagers());
+        req.setAttribute("clients", projectService.getUserDao().findActiveByRole(com.checklist.model.Role.CLIENT));
         Map<String, String> form = new HashMap<>();
         form.put("managerId", String.valueOf(actor.getId()));
         form.put("department", actor.getDepartment());
@@ -157,6 +175,16 @@ public class ManagerProjectsServlet extends HttpServlet {
         if (!projectService.canView(actor, p)) { resp.sendError(403); return; }
         req.setAttribute("project", p);
         req.setAttribute("activities", projectService.getLogDao().recentForEntity("PROJECT", id, 20));
+        req.setAttribute("members", projectService.getMemberDao().members(id));
+        req.setAttribute("canManage", projectService.canManage(actor, p));
+        if (projectService.canManage(actor, p)) req.setAttribute("eligibleMembers", projectService.getMemberDao().eligible(id));
+        if (p.getClientUserId() != null) projectService.getUserDao().findById(p.getClientUserId()).ifPresent(cu -> req.setAttribute("clientAccount", cu));
+        com.checklist.dao.ChecklistItemDao itemDao = new com.checklist.dao.ChecklistItemDao();
+        req.setAttribute("checklistItems", itemDao.forProject(id));
+        int[] prog = itemDao.progress(id, false);
+        req.setAttribute("progress", prog);
+        req.setAttribute("progressPercent", com.checklist.dao.ChecklistItemDao.percent(prog));
+        if (projectService.canManage(actor, p)) req.setAttribute("templates", new com.checklist.dao.TemplateDao().findActive());
         req.getRequestDispatcher("/WEB-INF/views/manager/project-view.jsp").forward(req, resp);
     }
 
@@ -169,7 +197,9 @@ public class ManagerProjectsServlet extends HttpServlet {
         req.setAttribute("projectId", id);
         req.setAttribute("projectCode", p.getProjectCode());
         req.setAttribute("managers", projectService.getUserDao().findManagers());
+        req.setAttribute("clients", projectService.getUserDao().findActiveByRole(com.checklist.model.Role.CLIENT));
         Map<String, String> form = new HashMap<>();
+        form.put("clientUserId", p.getClientUserId() == null ? "" : String.valueOf(p.getClientUserId()));
         form.put("projectName", p.getProjectName());
         form.put("description", p.getDescription());
         form.put("projectCategory", p.getProjectCategory());
@@ -191,7 +221,7 @@ public class ManagerProjectsServlet extends HttpServlet {
     private Map<String, String> paramMap(HttpServletRequest req) {
         Map<String, String> m = new HashMap<>();
         for (String k : List.of("projectName","description","projectCategory","clientName","clientContactPerson","clientEmail","clientPhone",
-                "startDate","expectedCompletionDate","deadline","managerId","department","priority","status")) {
+                "startDate","expectedCompletionDate","deadline","managerId","department","priority","status","clientUserId")) {
             m.put(k, req.getParameter(k));
         }
         return m;

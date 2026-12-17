@@ -23,34 +23,25 @@
             </div>
             <div class="topbar-right">
                 <a class="btn btn-secondary" href="${pageContext.request.contextPath}/admin/users/${userRecord.id}/edit">Edit user</a>
-                <form method="post" action="${pageContext.request.contextPath}/admin/users/${userRecord.id}/status" style="display:inline;">
-                    <input type="hidden" name="_csrf" value="${csrfToken}">
-                    <input type="hidden" name="active" value="${userRecord.active ? 'false' : 'true'}">
-                    <input type="hidden" name="returnTo" value="/admin/users/${userRecord.id}">
-                    <button type="submit" class="btn ${userRecord.active ? 'btn-danger' : 'btn-primary'}"
-                            data-confirm="${userRecord.active ? 'Deactivate this user? They will no longer be able to sign in.' : 'Activate this user? They will be able to sign in again.'}"
-                            data-confirm-title="${userRecord.active ? 'Deactivate user' : 'Activate user'}"
-                            data-confirm-label="${userRecord.active ? 'Deactivate' : 'Activate'}"
-                            data-confirm-danger="${userRecord.active ? 'true' : 'false'}"
-                            data-active="${userRecord.active ? 'false' : 'true'}"
-                            data-return-to="/admin/users/${userRecord.id}">
-                        ${userRecord.active ? 'Deactivate' : 'Activate'}
-                    </button>
-                </form>
+                <c:choose>
+                    <c:when test="${userRecord.active}">
+                        <button type="button" class="btn btn-danger"
+                                data-deactivate="${pageContext.request.contextPath}/admin/users/${userRecord.id}/status"
+                                data-user-name="<c:out value='${userRecord.fullName}'/>"
+                                data-return-to="/admin/users/${userRecord.id}">Deactivate</button>
+                    </c:when>
+                    <c:otherwise>
+                        <button type="button" class="btn btn-primary"
+                                data-confirm="Activate this user? They will be able to sign in again."
+                                data-confirm-title="Activate user" data-confirm-label="Activate" data-confirm-danger="false"
+                                data-action="${pageContext.request.contextPath}/admin/users/${userRecord.id}/status"
+                                data-active="true" data-return-to="/admin/users/${userRecord.id}">Activate</button>
+                    </c:otherwise>
+                </c:choose>
             </div>
         </header>
         <main class="content">
             <%@ include file="/WEB-INF/views/common/messages.jspf" %>
-
-            <c:if test="${not empty recoveryCodeOnce}">
-                <div class="alert alert-warning" style="margin-bottom:16px;">
-                    <div>
-                        <strong>Recovery code (shown once):</strong>
-                        <div style="font-size:20px; font-weight:700; letter-spacing:1px; margin:8px 0;"><c:out value="${recoveryCodeOnce}"/></div>
-                        <div class="small muted">Share this code securely with the user. It expires in 15 minutes and can be used once. It will not be shown again.</div>
-                    </div>
-                </div>
-            </c:if>
 
             <div class="detail-grid">
                 <div>
@@ -82,16 +73,27 @@
                     <div class="detail-card" style="margin-bottom:16px;">
                         <div class="card-header">
                             <div>
-                                <h3>Password recovery</h3>
-                                <p>Generate a one-time recovery code for this user.</p>
+                                <h3>Status history</h3>
+                                <p>Every deactivation and activation, with the reason and who did it.</p>
                             </div>
                         </div>
                         <div class="card-body">
-                            <p class="small muted" style="margin-top:0;">Use this when a user forgot their password. The code is shown only once, expires in 15 minutes, and is invalid after use.</p>
-                            <form method="post" action="${pageContext.request.contextPath}/admin/users/${userRecord.id}/recovery-code">
-                                <input type="hidden" name="_csrf" value="${csrfToken}">
-                                <button type="submit" class="btn btn-secondary">Generate recovery code</button>
-                            </form>
+                            <c:choose>
+                                <c:when test="${empty statusHistory}">
+                                    <p class="small muted" style="margin:0;">No status changes recorded for this account.</p>
+                                </c:when>
+                                <c:otherwise>
+                                    <ul class="history-list">
+                                        <c:forEach var="h" items="${statusHistory}">
+                                            <li>
+                                                <span class="badge ${h.action == 'DEACTIVATED' ? 'badge-inactive' : 'badge-active'}">${h.action == 'DEACTIVATED' ? 'Deactivated' : 'Activated'}</span>
+                                                <span class="small muted">&nbsp;by <c:out value="${h.performedByName}"/> &middot; <c:out value="${h.performedAtText}"/></span>
+                                                <c:if test="${not empty h.reason}"><div class="history-reason"><c:out value="${h.reason}"/></div></c:if>
+                                            </li>
+                                        </c:forEach>
+                                    </ul>
+                                </c:otherwise>
+                            </c:choose>
                         </div>
                     </div>
                     <div class="detail-card">
@@ -132,6 +134,7 @@
     </div>
 </div>
 <%@ include file="/WEB-INF/views/common/confirm-modal.jspf" %>
+<%@ include file="/WEB-INF/views/common/deactivate-modal.jspf" %>
 <script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
 </body>
 </html>

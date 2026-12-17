@@ -1,0 +1,19 @@
+<c:choose>
+    <c:when test="${empty myProjects}"><div class="empty-state"><h4>You're not on any project team yet</h4><p>Your manager adds you to a project's team so you can see it here.</p></div></c:when>
+    <c:otherwise>
+        <div class="table-wrap"><table>
+            <thead><tr><th>Project</th><th>Manager</th><th>Status</th><th>Deadline</th><th>Checklist progress</th></tr></thead>
+            <tbody>
+            <c:forEach var="row" items="${myProjects}">
+                <tr>
+                    <td><a href="${pageContext.request.contextPath}/employee/projects/${row.project.id}"><c:out value="${row.project.projectName}"/></a><div class="small muted"><c:out value="${row.project.projectCode}"/></div></td>
+                    <td><c:out value="${row.project.managerName}"/></td>
+                    <td><span class="badge badge-${fn:toLowerCase(row.project.status.name())}"><c:out value="${row.project.status.label}"/></span></td>
+                    <td><c:out value="${row.project.deadline}"/></td>
+                    <td style="min-width:160px;"><span class="small">${row.percent}% of ${row.total} items</span><div class="progress-bar"><span style="width:${row.percent}%"></span></div></td>
+                </tr>
+            </c:forEach>
+            </tbody>
+        </table></div>
+    </c:otherwise>
+</c:choose>

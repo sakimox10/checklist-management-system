@@ -18,7 +18,7 @@
                     <span>${mode == 'edit' ? 'Edit User' : 'Add User'}</span>
                 </div>
                 <h1>${mode == 'edit' ? 'Edit User' : 'Add New User'}</h1>
-                <p>${mode == 'edit' ? 'Update account details and access for this user.' : 'Create a new application user and assign their role.'}</p>
+                <p>${mode == 'edit' ? 'Name, email and role are locked. You can update the contact and organisation details here.' : 'Create a new application user and assign their role.'}</p>
             </div>
             <div class="topbar-right">
                 <a class="btn btn-secondary" href="${pageContext.request.contextPath}/admin/users">Back to users</a>
@@ -41,16 +41,30 @@
                         <div class="form-section">
                             <div class="form-section-title"><span class="step">1</span> Personal information</div>
                             <div class="form-row">
-                                <div class="form-group">
-                                    <label class="form-label" for="fullName">Full name <span class="req">*</span></label>
-                                    <input class="form-control" type="text" id="fullName" name="fullName" value="<c:out value='${form.fullName}'/>" required data-required placeholder="e.g. Jane Smith">
-                                    <div class="field-error"></div>
-                                </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="email">Email address <span class="req">*</span></label>
-                                    <input class="form-control" type="email" id="email" name="email" value="<c:out value='${form.email}'/>" required data-required placeholder="name@company.com">
-                                    <div class="field-error"></div>
-                                </div>
+                                <c:choose>
+                                    <c:when test="${mode == 'edit'}">
+                                        <div class="form-group">
+                                            <label class="form-label">Full name <span class="muted">(locked)</span></label>
+                                            <div class="readonly-value"><c:out value="${form.fullName}"/></div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Email address <span class="muted">(locked)</span></label>
+                                            <div class="readonly-value"><c:out value="${form.email}"/></div>
+                                        </div>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <div class="form-group">
+                                            <label class="form-label" for="fullName">Full name <span class="req">*</span></label>
+                                            <input class="form-control" type="text" id="fullName" name="fullName" value="<c:out value='${form.fullName}'/>" required data-required placeholder="e.g. Jane Smith">
+                                            <div class="field-error"></div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="email">Email address <span class="req">*</span></label>
+                                            <input class="form-control" type="email" id="email" name="email" value="<c:out value='${form.email}'/>" required data-required placeholder="name@company.com">
+                                            <div class="field-error"></div>
+                                        </div>
+                                    </c:otherwise>
+                                </c:choose>
                             </div>
                             <div class="form-row">
                                 <div class="form-group">
@@ -58,12 +72,23 @@
                                     <input class="form-control" type="text" id="phone" name="phone" value="<c:out value='${form.phone}'/>" placeholder="e.g. 555-0100">
                                     <div class="field-error"></div>
                                 </div>
-                                <div class="form-group">
-                                    <label class="form-label" for="employeeId">Employee ID <span class="muted">(system-managed)</span></label>
-                                    <input class="form-control" type="text" id="employeeId" name="employeeId" value="<c:out value='${form.employeeId}'/>" placeholder="Auto-assigned for Employees (e.g. EMP001)" readonly disabled>
-                                    <div class="field-error"></div>
-                                    <div class="form-hint">Only Employee accounts receive an Employee ID (EMP001...). It is auto-assigned and cannot be edited.</div>
-                                </div>
+                                <c:choose>
+                                    <c:when test="${mode == 'edit' && form.role == 'EMPLOYEE'}">
+                                        <div class="form-group">
+                                            <label class="form-label" for="employeeId">Employee ID <span class="req">*</span></label>
+                                            <input class="form-control" type="text" id="employeeId" name="employeeId" value="<c:out value='${form.employeeId}'/>" required data-required placeholder="e.g. EMP004" maxlength="20" style="text-transform:uppercase;">
+                                            <div class="field-error"></div>
+                                            <div class="form-hint">Format EMP followed by at least 3 digits. IDs already used by anyone, now or in the past, cannot be reused.</div>
+                                        </div>
+                                    </c:when>
+                                    <c:when test="${mode != 'edit'}">
+                                        <div class="form-group">
+                                            <label class="form-label">Employee ID</label>
+                                            <div class="readonly-value muted">Assigned automatically for Employees (EMP001, EMP002...)</div>
+                                        </div>
+                                    </c:when>
+                                    <c:otherwise><div class="form-group"></div></c:otherwise>
+                                </c:choose>
                             </div>
                         </div>
 
@@ -82,6 +107,18 @@
                                 </div>
                             </div>
                             <div class="form-row">
+                                <c:choose>
+                                    <c:when test="${mode == 'edit'}">
+                                        <div class="form-group">
+                                            <label class="form-label">Role <span class="muted">(locked)</span></label>
+                                            <div class="readonly-value"><c:out value="${form.role == 'ADMIN' ? 'Admin' : form.role == 'MANAGER' ? 'Manager' : form.role == 'EMPLOYEE' ? 'Employee' : 'Client'}"/></div>
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label">Account status</label>
+                                            <div class="readonly-value">${form.status == 'INACTIVE' ? 'Inactive' : 'Active'} <span class="muted small">&middot; change it from the actions menu in User Management</span></div>
+                                        </div>
+                                    </c:when>
+                                    <c:otherwise>
                                 <div class="form-group">
                                     <label class="form-label" for="role">Role <span class="req">*</span></label>
                                     <select class="form-select" id="role" name="role" required data-required>
@@ -101,7 +138,10 @@
                                     </select>
                                     <div class="field-error"></div>
                                 </div>
+                                    </c:otherwise>
+                                </c:choose>
                             </div>
+                            <c:if test="${mode != 'edit' || form.role == 'CLIENT'}">
                             <div class="form-row">
                                 <div class="form-group">
                                     <label class="form-label" for="companyName">Company / client name <span class="muted">(required for Client role)</span></label>
@@ -111,6 +151,7 @@
                                 </div>
                                 <div class="form-group"></div>
                             </div>
+                            </c:if>
                         </div>
 
                         <c:if test="${mode != 'edit'}">

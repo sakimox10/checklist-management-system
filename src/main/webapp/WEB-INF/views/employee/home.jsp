@@ -1,9 +1,11 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <title>Employee Home | Checklist Management System</title>
+    <title>My Work | Checklist Management System</title>
     <%@ include file="/WEB-INF/views/common/head.jspf" %>
 </head>
 <body>
@@ -12,37 +14,65 @@
     <div class="main-wrap">
         <header class="topbar">
             <div class="topbar-left">
-                <div class="page-breadcrumb"><span>Employee</span><span>/</span><span>Home</span></div>
+                <div class="page-breadcrumb"><span>Employee</span><span>/</span><span>My Work</span></div>
                 <h1>Welcome, <c:out value="${sessionScope.authUser.fullName}"/></h1>
-                <p>Your account is active. Employee workspace modules will be available in a future release.</p>
+                <p>Employee ID <strong><c:out value="${empty sessionScope.authUser.employeeId ? 'not set' : sessionScope.authUser.employeeId}"/></strong>
+                    &middot; <c:out value="${sessionScope.authUser.department}"/></p>
             </div>
         </header>
         <main class="content">
             <%@ include file="/WEB-INF/views/common/messages.jspf" %>
-            <div class="card" style="max-width: 860px;">
-                <div class="card-header">
-                    <div>
-                        <h3>Employee Workspace</h3>
-                        <p>This release includes secure sign-in and profile access for employees.</p>
-                    </div>
-                    <span class="badge badge-active">Account active</span>
+            <div class="stats-grid">
+                <div class="stat-card"><div class="stat-top"><span class="stat-label">Assigned to me</span></div><div class="stat-value">${fn:length(assigned)}</div><div class="stat-note">not started yet</div></div>
+                <div class="stat-card"><div class="stat-top"><span class="stat-label">In progress</span></div><div class="stat-value">${fn:length(inProgress)}</div><div class="stat-note">being worked on</div></div>
+                <div class="stat-card"><div class="stat-top"><span class="stat-label">Changes requested</span></div><div class="stat-value">${fn:length(changesRequested)}</div><div class="stat-note">sent back by a reviewer</div></div>
+                <div class="stat-card"><div class="stat-top"><span class="stat-label">Waiting for review</span></div><div class="stat-value">${fn:length(submitted)}</div><div class="stat-note">submitted</div></div>
+                <div class="stat-card"><div class="stat-top"><span class="stat-label">Available</span></div><div class="stat-value">${fn:length(available)}</div><div class="stat-note">open items you can pick up</div></div>
+            </div>
+
+            <div class="detail-card" data-tabs data-initial-tab="work">
+                <div class="tabs">
+                    <button type="button" class="tab-btn active" data-tab="work">My Assigned Work (${fn:length(working)})</button>
+                    <button type="button" class="tab-btn" data-tab="available">Available (${fn:length(available)})</button>
+                    <button type="button" class="tab-btn" data-tab="changes">Changes Requested (${fn:length(changesRequested)})</button>
+                    <button type="button" class="tab-btn" data-tab="submitted">Submitted (${fn:length(submitted)})</button>
+                    <button type="button" class="tab-btn" data-tab="done">Approved / Completed (${fn:length(completed)})</button>
+                    <button type="button" class="tab-btn" data-tab="deadlines">Deadlines (${fn:length(deadlines)})</button>
+                    <button type="button" class="tab-btn" data-tab="projects">My Projects (${fn:length(myProjects)})</button>
                 </div>
-                <div class="card-body">
-                    <div class="empty-state" style="padding:28px 10px;">
-                        <div class="empty-icon">
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                        </div>
-                        <h4>No employee modules enabled yet</h4>
-                        <p>Checklist execution, document uploads, and review tasks are planned for later phases. For now, you can view your profile and sign out securely.</p>
-                        <div style="margin-top:16px;">
-                            <a class="btn btn-secondary" href="${pageContext.request.contextPath}/profile">View profile</a>
-                        </div>
-                    </div>
+                <div class="tab-panel active" data-tab-panel="work">
+                    <c:set var="rows" value="${working}"/><c:set var="emptyText" value="Nothing assigned to you right now."/><c:set var="showClaim" value="${false}"/><c:set var="showProject" value="${true}"/>
+                    <%@ include file="/WEB-INF/views/employee/item-table.jspf" %>
+                </div>
+                <div class="tab-panel" data-tab-panel="available" id="available">
+                    <p class="small muted" style="margin-top:0;">Open items on your projects that nobody has taken yet. Only one person can pick up each item.</p>
+                    <c:set var="rows" value="${available}"/><c:set var="emptyText" value="No open items on your projects."/><c:set var="showClaim" value="${true}"/><c:set var="claimReturn" value="/employee/home#available"/>
+                    <%@ include file="/WEB-INF/views/employee/item-table.jspf" %>
+                </div>
+                <div class="tab-panel" data-tab-panel="changes">
+                    <c:set var="rows" value="${changesRequested}"/><c:set var="emptyText" value="No items were sent back to you."/><c:set var="showClaim" value="${false}"/>
+                    <%@ include file="/WEB-INF/views/employee/item-table.jspf" %>
+                </div>
+                <div class="tab-panel" data-tab-panel="submitted">
+                    <c:set var="rows" value="${submitted}"/><c:set var="emptyText" value="Nothing is waiting for review."/>
+                    <%@ include file="/WEB-INF/views/employee/item-table.jspf" %>
+                </div>
+                <div class="tab-panel" data-tab-panel="done">
+                    <c:set var="rows" value="${completed}"/><c:set var="emptyText" value="No approved or completed items yet."/>
+                    <%@ include file="/WEB-INF/views/employee/item-table.jspf" %>
+                </div>
+                <div class="tab-panel" data-tab-panel="deadlines">
+                    <p class="small muted" style="margin-top:0;">Your open items that are overdue or due in the next 7 days.</p>
+                    <c:set var="rows" value="${deadlines}"/><c:set var="emptyText" value="No deadlines in the next 7 days."/>
+                    <%@ include file="/WEB-INF/views/employee/item-table.jspf" %>
+                </div>
+                <div class="tab-panel" data-tab-panel="projects">
+                    <%@ include file="/WEB-INF/views/employee/project-table.jspf" %>
                 </div>
             </div>
         </main>
     </div>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script src="${ctx}/assets/js/app.js"></script>
 </body>
 </html>

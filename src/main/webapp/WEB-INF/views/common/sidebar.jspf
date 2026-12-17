@@ -26,6 +26,30 @@
                         User Management
                     </a>
                 </li>
+                <li>
+                    <a class="nav-link ${activeNav == 'projects' ? 'active' : ''}" href="${pageContext.request.contextPath}/manager/projects">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/><path d="M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2"/></svg>
+                        All Projects
+                    </a>
+                </li>
+                <li>
+                    <a class="nav-link ${activeNav == 'projects-archived' ? 'active' : ''}" href="${pageContext.request.contextPath}/manager/projects?archived=archived">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+                        Archived Projects
+                    </a>
+                </li>
+                <li>
+                    <a class="nav-link ${activeNav == 'reviews' ? 'active' : ''}" href="${pageContext.request.contextPath}/reviews">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3 8-8"/><circle cx="12" cy="12" r="10"/></svg>
+                        Review Queue
+                    </a>
+                </li>
+                <li>
+                    <a class="nav-link ${activeNav == 'templates' ? 'active' : ''}" href="${pageContext.request.contextPath}/admin/templates">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+                        Checklist Templates
+                    </a>
+                </li>
             </c:if>
             <c:if test="${sessionScope.authUser.role.name() == 'MANAGER'}">
                 <li>
@@ -46,12 +70,30 @@
                         Archived Projects
                     </a>
                 </li>
+                <li>
+                    <a class="nav-link ${activeNav == 'reviews' ? 'active' : ''}" href="${pageContext.request.contextPath}/reviews">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3 8-8"/><circle cx="12" cy="12" r="10"/></svg>
+                        Review Queue
+                    </a>
+                </li>
             </c:if>
             <c:if test="${sessionScope.authUser.role.name() == 'EMPLOYEE'}">
                 <li>
                     <a class="nav-link ${activeNav == 'home' ? 'active' : ''}" href="${pageContext.request.contextPath}/employee/home">
                         <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>
-                        Home
+                        My Work
+                    </a>
+                </li>
+                <li>
+                    <a class="nav-link ${activeNav == 'my-projects' || activeNav == 'work' ? 'active' : ''}" href="${pageContext.request.contextPath}/employee/projects">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/><path d="M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2"/><path d="M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2"/></svg>
+                        My Projects
+                    </a>
+                </li>
+                <li>
+                    <a class="nav-link ${activeNav == 'uploads' ? 'active' : ''}" href="${pageContext.request.contextPath}/employee/uploads">
+                        <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M12 18v-6"/><path d="M9 15l3-3 3 3"/></svg>
+                        My Uploads
                     </a>
                 </li>
             </c:if>
@@ -75,6 +117,14 @@
     <div class="sidebar-section">
         <span class="sidebar-label">Account</span>
         <ul class="nav-list">
+            <c:if test="${sessionScope.authUser.role.name() == 'ADMIN' || sessionScope.authUser.role.name() == 'MANAGER'}">
+            <li>
+                <a class="nav-link ${activeNav == 'audit-logs' ? 'active' : ''}" href="${pageContext.request.contextPath}/audit-logs">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                    Audit Logs
+                </a>
+            </li>
+            </c:if>
             <li>
                 <a class="nav-link ${activeNav == 'profile' ? 'active' : ''}" href="${pageContext.request.contextPath}/profile">
                     <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg>

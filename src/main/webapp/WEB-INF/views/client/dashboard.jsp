@@ -58,12 +58,12 @@
                 <div class="table-wrap">
                     <table>
                         <thead>
-                        <tr><th>Project</th><th>Status</th><th>Priority</th><th>Deadline</th><th>Last updated</th><th>Action</th></tr>
+                        <tr><th>Project</th><th>Status</th><th>Checklist progress</th><th>Priority</th><th>Deadline</th><th>Last updated</th><th>Action</th></tr>
                         </thead>
                         <tbody>
                         <c:choose>
                             <c:when test="${empty recentProjects}">
-                                <tr><td colspan="6"><div class="empty-state"><div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg></div><h4>No projects yet</h4><p>Projects associated with your company will appear here.</p></div></td></tr>
+                                <tr><td colspan="7"><div class="empty-state"><div class="empty-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg></div><h4>No projects yet</h4><p>Projects associated with your company will appear here.</p></div></td></tr>
                             </c:when>
                             <c:otherwise>
                                 <c:forEach var="p" items="${recentProjects}">
@@ -73,6 +73,8 @@
                                             <div class="cell-secondary"><c:out value="${p.projectCode}"/></div>
                                         </td>
                                         <td><span class="badge badge-${fn:toLowerCase(p.status.name())}"><c:out value="${p.status.label}"/></span></td>
+                                        <td class="nowrap"><c:choose><c:when test="${progressMap[p.id] == null}"><span class="muted small">No checklist yet</span></c:when>
+                                            <c:otherwise><div class="progress-bar" style="width:110px;display:inline-block;vertical-align:middle;"><span style="width:${progressMap[p.id]}%"></span></div> ${progressMap[p.id]}%</c:otherwise></c:choose></td>
                                         <td><span class="badge badge-${fn:toLowerCase(p.priority.name())}"><c:out value="${p.priority.label}"/></span></td>
                                         <td><c:out value="${p.deadline}"/></td>
                                         <td><c:out value="${p.updatedAt}"/></td>

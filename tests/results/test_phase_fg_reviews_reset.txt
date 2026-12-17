@@ -1,0 +1,48 @@
+PASS item submitted for review
+PASS manager review queue lists submitted item
+PASS queue leaves out items not submitted
+PASS manager sidebar has Review Queue
+PASS other project's manager does not see it
+PASS admin sees every project's queue
+PASS admin sidebar has Archived Projects and Review Queue
+PASS employee refused review queue
+PASS client refused review queue
+PASS approved item leaves the queue
+PASS client dashboard shows checklist progress (1 of 2 = 50%)
+PASS archived projects page lists archived project with required columns
+PASS restore brings the project back
+PASS forgot page warns email is not set up
+PASS no SMTP: honest message, no claim of sending
+PASS no SMTP: no token created
+PASS no SMTP: failure recorded in audit
+PASS known email: generic confirmation
+PASS known email: one email sent to the account
+PASS email addressed to the account's address
+PASS email has a reset link with a long random token
+PASS only a SHA-256 hash is stored
+PASS token never written to audit or activity logs
+PASS expiry set to about 15 minutes
+PASS unknown email: same message
+PASS inactive account: same message
+PASS unknown and inactive: no email sent
+PASS request without CSRF token refused
+PASS second request sends a second email
+PASS older link stops working after a new request
+PASS new link opens the form
+PASS reset page sends no-referrer and no-store
+PASS weak password refused
+PASS mismatched passwords refused
+PASS valid reset redirects to sign-in
+PASS old password no longer works
+PASS new password signs in
+PASS link cannot be used twice
+PASS reset recorded in audit
+PASS expired link refused
+PASS made-up token refused
+PASS junk token refused without echo
+PASS reset email sent for admin
+PASS reset email sent for manager
+PASS reset email sent for client
+PASS no more than 3 reset emails in 15 minutes
+
+46 of 46 checks passed

@@ -199,9 +199,9 @@ public class ProjectDao {
         List<Object> params = new ArrayList<>();
         if (managerId != null) { sql.append(" AND p.manager_id = ?"); params.add(managerId); }
         if (clientUserId != null) {
-            sql.append(" AND (p.client_user_id = ? OR (p.client_user_id IS NULL AND LOWER(p.client_name) = LOWER(?)))");
+            // access only through the explicit client account link (no company-name fallback)
+            sql.append(" AND p.client_user_id = ?");
             params.add(clientUserId);
-            params.add(clientCompany == null ? "" : clientCompany);
         }
         if (q != null && !q.isBlank()) {
             sql.append(" AND (p.project_name LIKE ? OR p.project_code LIKE ? OR p.client_name LIKE ?)");
@@ -210,8 +210,10 @@ public class ProjectDao {
         }
         if (status != null && !status.isBlank()) { sql.append(" AND p.status = ?"); params.add(status); }
         if (priority != null && !priority.isBlank()) { sql.append(" AND p.priority = ?"); params.add(priority); }
-        if (from != null && !from.isBlank()) { sql.append(" AND p.deadline >= ?"); params.add(Date.valueOf(from)); }
-        if (to != null && !to.isBlank()) { sql.append(" AND p.deadline <= ?"); params.add(Date.valueOf(to)); }
+        LocalDate fromDate = com.checklist.util.ValidationUtil.parseDate(from);
+        LocalDate toDate = com.checklist.util.ValidationUtil.parseDate(to);
+        if (fromDate != null) { sql.append(" AND p.deadline >= ?"); params.add(Date.valueOf(fromDate)); }
+        if (toDate != null) { sql.append(" AND p.deadline <= ?"); params.add(Date.valueOf(toDate)); }
         if ("archived".equalsIgnoreCase(archivedFilter)) { sql.append(" AND p.is_archived = 1"); }
         else if ("all".equalsIgnoreCase(archivedFilter)) { /* no filter */ }
         else { sql.append(" AND p.is_archived = 0"); }
@@ -238,11 +240,10 @@ public class ProjectDao {
 
 
     public Optional<Project> findByIdForClient(long id, long clientUserId, String clientCompany) {
-        String sql = BASE_SELECT + "WHERE p.id=? AND (p.client_user_id = ? OR (p.client_user_id IS NULL AND LOWER(p.client_name) = LOWER(?)))";
+        String sql = BASE_SELECT + "WHERE p.id=? AND p.is_archived=0 AND p.client_user_id = ?";
         try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, id);
             ps.setLong(2, clientUserId);
-            ps.setString(3, clientCompany == null ? "" : clientCompany);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) return Optional.of(map(rs));
             }
@@ -253,23 +254,23 @@ public class ProjectDao {
     }
 
     public int countAllForClient(long clientUserId, String clientCompany) {
-        return countClient("SELECT COUNT(*) FROM projects p WHERE p.is_archived=0 AND (p.client_user_id = ? OR (p.client_user_id IS NULL AND LOWER(p.client_name)=LOWER(?)))", clientUserId, clientCompany);
+        return countClient("SELECT COUNT(*) FROM projects p WHERE p.is_archived=0 AND p.client_user_id = ?", clientUserId, clientCompany);
     }
     public int countByStatusForClient(long clientUserId, String clientCompany, ProjectStatus status) {
-        return countClient("SELECT COUNT(*) FROM projects p WHERE p.is_archived=0 AND p.status='" + status.name() + "' AND (p.client_user_id = ? OR (p.client_user_id IS NULL AND LOWER(p.client_name)=LOWER(?)))", clientUserId, clientCompany);
+        return countClient("SELECT COUNT(*) FROM projects p WHERE p.is_archived=0 AND p.status='" + status.name() + "' AND p.client_user_id = ?", clientUserId, clientCompany);
     }
     public List<Project> recentForClient(long clientUserId, String clientCompany, int limit) {
-        String sql = BASE_SELECT + "WHERE p.is_archived=0 AND (p.client_user_id = ? OR (p.client_user_id IS NULL AND LOWER(p.client_name)=LOWER(?))) ORDER BY p.updated_at DESC LIMIT ?";
+        String sql = BASE_SELECT + "WHERE p.is_archived=0 AND p.client_user_id = ? ORDER BY p.updated_at DESC LIMIT ?";
         List<Project> out = new ArrayList<>();
         try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, clientUserId); ps.setString(2, clientCompany == null ? "" : clientCompany); ps.setInt(3, limit);
+            ps.setLong(1, clientUserId); ps.setInt(2, limit);
             try (ResultSet rs = ps.executeQuery()) { while (rs.next()) out.add(map(rs)); }
         } catch (SQLException e) { throw new RuntimeException("Failed to list client projects", e); }
         return out;
     }
     private int countClient(String sql, long clientUserId, String clientCompany) {
         try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, clientUserId); ps.setString(2, clientCompany == null ? "" : clientCompany);
+            ps.setLong(1, clientUserId);
             try (ResultSet rs = ps.executeQuery()) { rs.next(); return rs.getInt(1); }
         } catch (SQLException e) { throw new RuntimeException("Failed count query: " + e.getMessage(), e); }
     }
@@ -304,6 +305,18 @@ public class ProjectDao {
             ps.setInt(idx, limit);
             try (ResultSet rs = ps.executeQuery()) { while (rs.next()) out.add(map(rs)); }
         } catch (SQLException e) { throw new RuntimeException("Failed to list projects", e); }
+        return out;
+    }
+
+    /** Projects an employee is a member of. */
+    public List<Project> forMember(long userId, boolean includeArchived) {
+        String sql = BASE_SELECT + "JOIN project_members pm ON pm.project_id = p.id WHERE pm.user_id = ?" +
+                (includeArchived ? "" : " AND p.is_archived = 0") + " ORDER BY p.deadline ASC";
+        List<Project> out = new ArrayList<>();
+        try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, userId);
+            try (ResultSet rs = ps.executeQuery()) { while (rs.next()) out.add(map(rs)); }
+        } catch (SQLException e) { throw new RuntimeException("Failed to list member projects", e); }
         return out;
     }
 

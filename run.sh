@@ -9,6 +9,15 @@ CATALINA_PID="$TOMCAT_DIR/bin/catalina.pid"
 
 echo "==> Checklist Management System: run"
 
+# 0) Optional local settings (SMTP, uploads folder, DB overrides). config/local.env is git-ignored.
+if [ -f "$SCRIPT_DIR/config/local.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$SCRIPT_DIR/config/local.env"
+  set +a
+  echo "Loaded settings from config/local.env"
+fi
+
 # 1) Check Java 21
 if /usr/libexec/java_home -v 21 >/dev/null 2>&1; then
   export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
@@ -73,6 +82,7 @@ TOMCAT_WAS_RUNNING=false
 if is_tomcat_running; then
   TOMCAT_WAS_RUNNING=true
   echo "==> Tomcat is already running (leaving it running)."
+  echo "    Note: settings in config/local.env only reach Tomcat when it starts. Stop Tomcat and re-run if you changed them."
 else
   echo "==> Tomcat is not running."
 fi

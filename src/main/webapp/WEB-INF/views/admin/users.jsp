@@ -46,6 +46,7 @@
                                     <option value="ADMIN" ${roleFilter == 'ADMIN' ? 'selected' : ''}>Admin</option>
                                     <option value="MANAGER" ${roleFilter == 'MANAGER' ? 'selected' : ''}>Manager</option>
                                     <option value="EMPLOYEE" ${roleFilter == 'EMPLOYEE' ? 'selected' : ''}>Employee</option>
+                                    <option value="CLIENT" ${roleFilter == 'CLIENT' ? 'selected' : ''}>Client</option>
                                 </select>
                             </div>
                             <div class="filter-group">
@@ -112,23 +113,33 @@
                                             <td><span class="badge ${u.active ? 'badge-active' : 'badge-inactive'}">${u.active ? 'Active' : 'Inactive'}</span></td>
                                             <td><c:out value="${u.createdAt}"/></td>
                                             <td>
-                                                <div class="row-actions">
-                                                    <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/admin/users/${u.id}">View</a>
-                                                    <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/admin/users/${u.id}/edit">Edit</a>
-                                                    <form method="post" action="${pageContext.request.contextPath}/admin/users/${u.id}/status" style="display:inline;">
-                                                        <input type="hidden" name="_csrf" value="${csrfToken}">
-                                                        <input type="hidden" name="active" value="${u.active ? 'false' : 'true'}">
-                                                        <input type="hidden" name="returnTo" value="/admin/users?q=${fn:escapeXml(q)}&role=${fn:escapeXml(roleFilter)}&status=${fn:escapeXml(statusFilter)}&sort=${fn:escapeXml(sort)}">
-                                                        <button type="submit" class="btn btn-sm ${u.active ? 'btn-danger' : 'btn-secondary'}"
-                                                                data-confirm="${u.active ? 'Deactivate this user? They will no longer be able to sign in.' : 'Activate this user? They will be able to sign in again.'}"
-                                                                data-confirm-title="${u.active ? 'Deactivate user' : 'Activate user'}"
-                                                                data-confirm-label="${u.active ? 'Deactivate' : 'Activate'}"
-                                                                data-confirm-danger="${u.active ? 'true' : 'false'}"
-                                                                data-active="${u.active ? 'false' : 'true'}"
-                                                                data-return-to="/admin/users?q=${fn:escapeXml(q)}&role=${fn:escapeXml(roleFilter)}&status=${fn:escapeXml(statusFilter)}&sort=${fn:escapeXml(sort)}">
-                                                            ${u.active ? 'Deactivate' : 'Activate'}
-                                                        </button>
-                                                    </form>
+                                                <c:set var="rt" value="/admin/users?q=${fn:escapeXml(q)}&role=${fn:escapeXml(roleFilter)}&status=${fn:escapeXml(statusFilter)}&sort=${fn:escapeXml(sort)}"/>
+                                                <div class="action-menu" data-action-menu>
+                                                    <button type="button" class="kebab-btn" aria-haspopup="true" aria-expanded="false" aria-label="Actions for <c:out value='${u.fullName}'/>" data-action-menu-toggle>
+                                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                                                    </button>
+                                                    <div class="action-menu-list" role="menu">
+                                                        <a role="menuitem" href="${pageContext.request.contextPath}/admin/users/${u.id}">View</a>
+                                                        <a role="menuitem" href="${pageContext.request.contextPath}/admin/users/${u.id}/edit">Edit</a>
+                                                        <c:choose>
+                                                            <c:when test="${u.active}">
+                                                                <button type="button" role="menuitem" class="danger"
+                                                                        data-deactivate="${pageContext.request.contextPath}/admin/users/${u.id}/status"
+                                                                        data-user-name="<c:out value='${u.fullName}'/>"
+                                                                        data-return-to="${rt}">Deactivate</button>
+                                                            </c:when>
+                                                            <c:otherwise>
+                                                                <button type="button" role="menuitem"
+                                                                        data-confirm="Activate this user? They will be able to sign in again."
+                                                                        data-confirm-title="Activate user"
+                                                                        data-confirm-label="Activate"
+                                                                        data-confirm-danger="false"
+                                                                        data-action="${pageContext.request.contextPath}/admin/users/${u.id}/status"
+                                                                        data-active="true"
+                                                                        data-return-to="${rt}">Activate</button>
+                                                            </c:otherwise>
+                                                        </c:choose>
+                                                    </div>
                                                 </div>
                                             </td>
                                         </tr>
@@ -148,6 +159,7 @@
     </div>
 </div>
 <%@ include file="/WEB-INF/views/common/confirm-modal.jspf" %>
+<%@ include file="/WEB-INF/views/common/deactivate-modal.jspf" %>
 <script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
 </body>
 </html>

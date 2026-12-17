@@ -1,0 +1,61 @@
+PASS admin login redirects to dashboard
+PASS login success recorded in audit log
+PASS wrong password refused
+PASS failed login recorded as FAILED
+PASS no password text stored in audit logs
+PASS edit page shows locked name/email/role
+PASS edit page shows editable Employee ID for employee
+PASS no-change edit shows exact message
+PASS no-change edit leaves updated_at alone
+PASS no-change edit writes no audit record
+PASS duplicate Employee ID refused with exact message
+PASS duplicate refused leaves ID unchanged
+PASS bad Employee ID format refused
+PASS real edit shows exact success message
+PASS Employee ID changed and upper-cased
+PASS phone changed
+PASS locked fields ignored
+PASS EMPLOYEE_ID_CHANGED audited with old and new
+PASS EMPLOYEE_UPDATED audited with phone change
+PASS old ID retired, not reusable
+PASS retired ID EMP001 cannot be given to someone else
+PASS new employee gets an ID above manual EMP010
+PASS manager gets no Employee ID
+PASS non-employee edit has no Employee ID field
+PASS deactivation refused for blank reason
+PASS deactivation refused for spaces reason
+PASS deactivation refused for test reason
+PASS deactivation refused for ok reason
+PASS deactivation refused for hi reason
+PASS deactivation refused for under 15 chars reason
+PASS deactivation refused for repeated letters reason
+PASS deactivation refused for one word reason
+PASS deactivation with a real reason works
+PASS reason, admin and time stored in history
+PASS deactivation audited with reason
+PASS deactivated user cannot sign in
+PASS reactivation works
+PASS reactivation recorded, old reason kept
+PASS history shown on View page
+PASS recovery-code card removed
+PASS users list uses three-dot menu
+PASS admin cannot deactivate own account
+PASS old recovery-code endpoint gone
+PASS status change without CSRF token refused
+PASS employee gets 403 on audit logs
+PASS employee cannot call admin status endpoint
+PASS client gets 403 on audit logs
+PASS audit link hidden for employee
+PASS audit page shows exactly 10 rows
+PASS audit page shows 'Showing 1–10 of N records'
+PASS audit page has Previous/Next and page numbers
+PASS page 2 shows 11–20
+PASS filter by action
+PASS filter by module + role
+PASS search by affected user name text
+PASS date range filter
+PASS audit logs are read-only (POST refused)
+PASS manager can open audit logs
+PASS manager does not see admin's user-management records
+
+59 of 59 checks passed

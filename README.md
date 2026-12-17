@@ -5,7 +5,13 @@ A Java 21 / Jakarta Servlets / JSP / MySQL web application (Maven WAR) implement
 - Login (Admin, Manager, Employee, Client)
 - Admin / User Management (incl. Client accounts)
 - Manager / Project Management
-- Client portal (own-company projects only)
+- Client portal (only projects linked to the client's own account)
+- Checklist templates, project checklists, work allocation and self-selection
+- Evidence documents with versions, review queue (approve / request changes), client progress portal
+- Central Audit Logs, user deactivation history, Employee ID rules
+- Email-based password reset for all roles
+
+> **Upgrading an existing installation?** Read `CHANGES.md` first. Never run `database/schema.sql` on a database that holds data.
 
 ## Stack
 - Frontend: HTML5, CSS3, JavaScript (no frameworks)
@@ -70,27 +76,22 @@ Start MySQL:
 - macOS: `brew services start mysql` (or `mysql.server start`)
 - Windows: start the **MySQL** Windows service (Services app) or `net start MySQL80` (service name may vary)
 
-Create schema and load demo data (edit user/password as needed):
+### Existing database (keep your data)
+Follow **CHANGES.md**: back up with `mysqldump`, then run only
+```bash
+mysql -u root -p < database/migration_v2_checklist_platform.sql
+```
+It only adds tables/columns and can be run more than once.
+
+### New, empty install only
+`schema.sql` **drops all application tables**. Use it only for a brand-new database:
 ```bash
 mysql -u root -p < database/schema.sql
-mysql -u root -p < database/sample_data.sql
+mysql -u root -p checklist_mgmt < database/sample_data.sql                  # optional demo users/projects
+mysql -u root -p checklist_mgmt < database/migration_v2_checklist_platform.sql
+mysql -u root -p checklist_mgmt < database/sample_checklist_template.sql    # optional example template
 ```
-Windows (Command Prompt, from the project folder):
-```bat
-mysql -u root -p < database\schema.sql
-mysql -u root -p < database\sample_data.sql
-```
-
-This creates database `checklist_mgmt` with demo users and projects.
-
-For an existing database (preserve data), apply the safe migration instead of recreating:
-```bash
-mysql -u root -p < database/migration_add_client_role.sql
-```
-Windows:
-```bat
-mysql -u root -p < database\migration_add_client_role.sql
-```
+Windows (Command Prompt, from the project folder): same commands with `database\...` paths.
 
 ## 2. Configure DB connection
 Edit `src/main/resources/db.properties`:
@@ -105,7 +106,13 @@ You can also override with environment variables (useful for deployment):
 - `DB_USERNAME`
 - `DB_PASSWORD`
 
-> Do not commit real credentials.
+> Do not commit real credentials. `db.properties.example` shows the format.
+
+### Other settings (environment variables)
+Copy `config/local.env.example` to `config/local.env` (ignored by Git) and fill in what you need; `./run.sh` loads it before starting Tomcat:
+- `UPLOAD_DIR`: folder for uploaded evidence files, outside the web app (default `~/checklist-uploads`). Back it up together with the database.
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`: email for password reset. Without `SMTP_HOST` and `SMTP_FROM` no email is sent and the Forgot password page says so.
+- `APP_BASE_URL`: address used in reset links (default `http://localhost:8080/checklist-management-system`).
 
 ## 3. Build (Maven)
 From the project root:
@@ -194,14 +201,33 @@ Additional demo users (password `Manager@123` / `Employee@123`): `priya.shah@che
 - Separate client sidebar (Dashboard, My Projects, Profile, Logout); no admin/manager/employee navigation
 - Server-side role/ownership enforcement blocks direct URL/ID access to other clients or internal areas
 
-## Known limitations / prototype notes
-- "Forgot password" is a documented prototype limitation (admin-managed reset). No email/reset token flow.
+### Checklist work (new)
+- Admin: checklist templates with sections and steps (create, edit, reorder, activate/deactivate)
+- Manager: project team, apply a template once, add custom items, assign/reassign, reorder, mark Not Applicable (reason), complete
+- Employee: My Work (assigned, available, changes requested, submitted, approved, deadlines), My Projects, My Uploads; pick up open items (database-safe against two people claiming at once), start, submit, comment
+- Statuses: Open, In Progress, Submitted, Under Review, Changes Requested, Approved, Completed, Not Applicable
+- Review Queue (Admin: all projects; Manager: own projects); "Request changes" needs a comment; nobody reviews their own work; nothing is approved automatically
+- Evidence documents: PDF, Word, Excel, CSV, text, PNG, JPG up to 10 MB; content checked against the extension; stored outside the web app under random names with SHA-256; versions kept; every upload/download permission-checked and audited
+- Client portal: checklist progress, item status, timeline, and only approved documents a manager marked as shareable
+
+### Records
+- Project Activity (unchanged) plus Central Audit Logs (Admin: everything; Manager: own actions and projects), 10 per page, read-only
+- Deactivation needs a reason (15+ characters); history kept
+
+### Password reset
+- "Forgot password?" emails a one-time link (15 minutes, single use, only a hash stored, older links cancelled, max 3 per 15 minutes per account); same answer whether or not the email has an account
+
+## Known limitations
+- AI suggestions (plan day 13) are not built; they need company approval and credentials first.
+- Password reset email needs SMTP settings; it was tested with a local test mail server, not a real provider.
 - "Remember me" remembers the email address only (not an auth token).
-- No pagination UI (lists show all matching records; fine for prototype scale).
-- Settings are informational (no password change/notification prefs yet).
-- No file uploads, checklist workspace, AI, client portal, or reports (out of scope for this phase).
+- Most lists show all matching records (only Audit Logs are paginated).
+- Settings are informational.
 - Demo data is clearly seeded by `database/sample_data.sql`.
-- Not a certified regulatory system (no FDA/GxP/21 CFR Part 11 claims).
+- Not a certified regulatory system: no FDA, GxP or 21 CFR Part 11 compliance is claimed.
+
+## Tests
+`tests/` holds the automated checks used for this version (Python 3 HTTP tests against a running app and a TEST database), and `tests/results/` the output of the last run. `tests/run_all_tests.sh` **drops and recreates the `checklist_mgmt` database**, so only run it on a test machine, never where real data lives.
 
 ## VS Code
 - Open the folder: `File > Open Folder...` > `checklist-management-system`
@@ -214,5 +240,6 @@ Additional demo users (password `Manager@123` / `Employee@123`): `priya.shah@che
 3. Login as admin/manager/employee/client; confirm role redirects.
 4. Admin: add/edit/deactivate a user (incl. Client role + company); confirm login blocked when inactive.
 5. Manager: create/edit/status-change/archive a project; confirm list/dashboard update and details/activity.
-6. Client: sees only own-company projects; direct URL to other project/admin/manager returns 403.
-7. Confirm `./run.sh` and VS Code Command+Shift+B still start the app.
+6. Client: sees only own projects; direct URL to other project/admin/manager returns 403.
+7. Manager: apply a template, assign an item; Employee: upload evidence and submit; Manager: review in Review Queue; Client: sees progress and the approved document.
+8. Confirm `./run.sh` and VS Code Command+Shift+B still start the app.

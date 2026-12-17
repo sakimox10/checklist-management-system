@@ -1,0 +1,64 @@
+PASS admin signs in
+PASS manager signs in
+PASS employee signs in
+PASS client signs in
+PASS wrong password refused
+PASS inactive account cannot sign in
+PASS Admin: every sidebar page opens (9 pages)
+PASS admin menu has users, projects, archived, templates, review queue, audit logs
+PASS Manager: every sidebar page opens (7 pages)
+PASS Employee: every sidebar page opens (5 pages)
+PASS Client: every sidebar page opens (3 pages)
+PASS client menu shows no internal pages
+PASS admin creates employee with next Employee ID
+PASS new employee signs in
+PASS manager builds project team
+PASS template applied: 6 checklist items
+PASS manager assigns item to employee
+PASS employee sees assigned item and available items
+PASS evidence-required item cannot be submitted without a file
+PASS employee uploads evidence and submits
+PASS self-selection: one holder only
+PASS review queue lists both submissions
+PASS manager requests changes with a comment
+PASS employee sees it under Changes Requested
+PASS employee reads the reviewer comment
+PASS manager approves both
+PASS manager completes an approved item
+PASS manager marks an item not applicable with a reason
+PASS client dashboard shows progress 40% (2 of 5 applicable)
+PASS client sees item statuses and approved document
+PASS client sees no internal comments or employee names
+PASS client downloads the approved document
+PASS client cannot open another client's project
+PASS client blocked from /checklist/items/1
+PASS client blocked from /reviews
+PASS client blocked from /audit-logs
+PASS client blocked from /admin/users
+PASS client blocked from /manager/projects
+PASS client blocked from /employee/home
+PASS employee blocked from /reviews
+PASS employee blocked from /audit-logs
+PASS employee blocked from /admin/users
+PASS employee blocked from /manager/projects/1
+PASS employee blocked from /client/dashboard
+PASS manager blocked from /admin/users
+PASS manager blocked from /admin/templates
+PASS Project Activity section still shown and filled
+PASS audit logs show 10 records per page
+PASS audit has USER_CREATED
+PASS audit has CHECKLIST_TEMPLATE_APPLIED
+PASS audit has CHECKLIST_ITEM_ASSIGNED
+PASS audit has CHECKLIST_ITEM_CLAIMED
+PASS audit has CHECKLIST_ITEM_SUBMITTED
+PASS audit has LOGIN_FAILED
+PASS audit has CHECKLIST_CHANGES_REQUESTED
+PASS audit has CHECKLIST_ITEM_APPROVED
+PASS audit has CHECKLIST_ITEM_COMPLETED
+PASS audit has CHECKLIST_ITEM_NOT_APPLICABLE
+PASS audit has DOCUMENT_UPLOADED
+PASS audit has DOCUMENT_DOWNLOADED
+PASS no passwords in audit logs
+PASS existing users and projects kept
+
+62 of 62 checks passed

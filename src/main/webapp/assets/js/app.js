@@ -92,6 +92,9 @@
       b.addEventListener('click', function () { activate(b.getAttribute('data-tab')); });
     });
     var initial = tabGroup.getAttribute('data-initial-tab');
+    // open the tab named in the address (e.g. #team) so redirects land on the right tab
+    var hash = (window.location.hash || '').replace('#', '');
+    if (hash && tabGroup.querySelector('[data-tab="' + hash.replace(/[^a-z0-9_-]/gi, '') + '"]')) initial = hash;
     if (initial) activate(initial);
   });
 
@@ -141,4 +144,103 @@
       if (box) { box.style.display = box.style.display === 'none' ? 'block' : 'none'; }
     });
   }
+})();
+
+// Three-dot row action menus and the deactivation modal (User Management)
+(function () {
+  function closeAllMenus(except) {
+    document.querySelectorAll('[data-action-menu].open').forEach(function (m) {
+      if (m !== except) {
+        m.classList.remove('open');
+        var t = m.querySelector('[data-action-menu-toggle]');
+        if (t) t.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+  document.querySelectorAll('[data-action-menu-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var menu = btn.closest('[data-action-menu]');
+      var open = !menu.classList.contains('open');
+      closeAllMenus(menu);
+      menu.classList.toggle('open', open);
+      if (open) {
+        // fixed position so the list is not clipped by the scrolling table
+        var r = btn.getBoundingClientRect();
+        var list = menu.querySelector('.action-menu-list');
+        list.style.top = (r.bottom + 4) + 'px';
+        list.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+        var h = list.offsetHeight;
+        if (r.bottom + 4 + h > window.innerHeight) list.style.top = Math.max(8, r.top - h - 4) + 'px';
+      }
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+  document.addEventListener('click', function () { closeAllMenus(null); });
+  window.addEventListener('scroll', function () { closeAllMenus(null); }, true);
+  window.addEventListener('resize', function () { closeAllMenus(null); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAllMenus(null); });
+
+  var modal = document.getElementById('deactivateModal');
+  if (!modal) return;
+  var form = document.getElementById('deactivateForm');
+  var reason = document.getElementById('deactivateReason');
+  var err = document.getElementById('deactivateReasonError');
+  var nameEl = document.getElementById('deactivateUserName');
+  var weak = ['test', 'testing', 'ok', 'okay', 'hi', 'hello', 'na', 'n/a', 'none', 'nil', 'abc', 'xyz', 'asdf', 'qwerty', 'reason', 'no reason', 'deactivate', 'deactivated', 'done', 'yes', 'no', 'nothing'];
+
+  function open(btn) {
+    closeAllMenus(null);
+    form.action = btn.getAttribute('data-deactivate');
+    form.querySelector('input[name="returnTo"]').value = btn.getAttribute('data-return-to') || '';
+    nameEl.textContent = btn.getAttribute('data-user-name') || 'user';
+    reason.value = '';
+    err.textContent = '';
+    reason.classList.remove('is-invalid');
+    modal.classList.add('show');
+    reason.focus();
+  }
+  function close() { modal.classList.remove('show'); }
+  function check(v) {
+    var r = (v || '').trim().replace(/\s+/g, ' ');
+    if (!r) return 'Please enter a reason for deactivation.';
+    if (weak.indexOf(r.toLowerCase().replace(/[^a-z/ ]/g, '').trim()) >= 0) return 'Please enter a meaningful reason for deactivation.';
+    if (r.length < 15) return 'The reason must be at least 15 characters long.';
+    var words = r.split(' ').map(function (w) { return w.replace(/[^A-Za-z\u00C0-\u024F]/g, '').toLowerCase(); })
+      .filter(function (w) { return w.length >= 2 && !/^(.)\1+$/.test(w); });
+    var distinct = words.filter(function (w, i) { return words.indexOf(w) === i; });
+    if (words.length < 2 || distinct.length < 2) return 'Please enter a meaningful reason for deactivation (at least two real words).';
+    return '';
+  }
+  document.querySelectorAll('[data-deactivate]').forEach(function (b) {
+    b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); open(b); });
+  });
+  document.querySelectorAll('[data-deactivate-close]').forEach(function (b) { b.addEventListener('click', close); });
+  modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  form.addEventListener('submit', function (e) {
+    var msg = check(reason.value);
+    if (msg) {
+      e.preventDefault();
+      err.textContent = msg;
+      reason.classList.add('is-invalid');
+      reason.focus();
+    }
+  });
+})();
+
+// Friendly size check before a file is sent (the server enforces the same limit).
+(function () {
+  document.querySelectorAll('input[type="file"][data-max-bytes]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      var max = parseInt(input.getAttribute('data-max-bytes'), 10);
+      var f = input.files && input.files[0];
+      if (f && f.size > max) {
+        input.setCustomValidity('Files must be 10 MB or smaller.');
+        input.reportValidity();
+      } else {
+        input.setCustomValidity('');
+      }
+    });
+  });
 })();

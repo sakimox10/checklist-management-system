@@ -1,0 +1,24 @@
+<div class="modal-overlay" id="deactivateModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deactivateModalTitle">
+        <h3 id="deactivateModalTitle">Deactivate <span id="deactivateUserName">user</span>?</h3>
+        <div class="alert alert-warning" style="margin:12px 0 16px;">
+            <span>This user will lose access to the system and will not be able to sign in until an administrator activates the account again.</span>
+        </div>
+        <form id="deactivateForm" method="post" action="#" novalidate>
+            <input type="hidden" name="_csrf" value="${csrfToken}">
+            <input type="hidden" name="active" value="false">
+            <input type="hidden" name="returnTo" value="">
+            <div class="form-group">
+                <label class="form-label" for="deactivateReason">Reason for deactivation <span class="req">*</span></label>
+                <textarea class="form-control" id="deactivateReason" name="reason" rows="4" maxlength="1000"
+                          placeholder="Explain why this account is being deactivated (at least 15 characters)."></textarea>
+                <div class="field-error" id="deactivateReasonError"></div>
+                <div class="form-hint">The reason is saved in the user's status history and the audit log.</div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-deactivate-close="1">Cancel</button>
+                <button type="submit" class="btn btn-danger">Confirm Deactivation</button>
+            </div>
+        </form>
+    </div>
+</div>

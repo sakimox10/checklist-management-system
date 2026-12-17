@@ -8,6 +8,7 @@ import jakarta.servlet.http.*;
 
 import java.io.IOException;
 
+/** Step 1 of email password recovery: ask for the email address and send a one-time link. Public page. */
 @WebServlet(name = "ForgotPasswordServlet", urlPatterns = {"/forgot-password"})
 public class ForgotPasswordServlet extends HttpServlet {
     private final PasswordResetService resetService = new PasswordResetService();
@@ -15,24 +16,22 @@ public class ForgotPasswordServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         FlashUtil.moveToRequest(req);
+        req.setAttribute("emailConfigured", resetService.emailConfigured());
         req.getRequestDispatcher("/WEB-INF/views/forgot-password.jsp").forward(req, resp);
     }
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         String email = req.getParameter("email");
-        String code = req.getParameter("recoveryCode");
-        String password = req.getParameter("newPassword");
-        String confirm = req.getParameter("confirmPassword");
-
-        PasswordResetService.Result r = resetService.resetPassword(email, code, password, confirm);
-        if (!r.ok) {
+        PasswordResetService.Result r = resetService.requestReset(email);
+        req.setAttribute("emailConfigured", resetService.emailConfigured());
+        if (r.ok) {
+            req.setAttribute("successMessage", r.message);
+            req.setAttribute("requestDone", true);
+        } else {
             req.setAttribute("errorMessage", r.message);
             req.setAttribute("emailValue", email);
-            req.getRequestDispatcher("/WEB-INF/views/forgot-password.jsp").forward(req, resp);
-            return;
         }
-        FlashUtil.set(req.getSession(), "success", r.message);
-        resp.sendRedirect(req.getContextPath() + "/login");
+        req.getRequestDispatcher("/WEB-INF/views/forgot-password.jsp").forward(req, resp);
     }
 }
