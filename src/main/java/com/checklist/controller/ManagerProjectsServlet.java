@@ -1,0 +1,199 @@
+package com.checklist.controller;
+
+import com.checklist.model.Project;
+import com.checklist.model.ProjectPriority;
+import com.checklist.model.ProjectStatus;
+import com.checklist.model.User;
+import com.checklist.service.AuthService;
+import com.checklist.service.ProjectService;
+import com.checklist.util.FlashUtil;
+import com.checklist.util.ValidationUtil;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.*;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+@WebServlet(name = "ManagerProjectsServlet", urlPatterns = {"/manager/projects", "/manager/projects/*"})
+public class ManagerProjectsServlet extends HttpServlet {
+    private final ProjectService projectService = new ProjectService();
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        String path = req.getPathInfo();
+        req.setAttribute("activeNav", "projects");
+        FlashUtil.moveToRequest(req);
+        User actor = (User) req.getSession().getAttribute(AuthService.SESSION_USER);
+
+        if (path == null || "/".equals(path)) { list(req, resp, actor); return; }
+        if ("/new".equals(path)) { newForm(req, resp, actor); return; }
+        if (path.matches("^/\\d+$")) { view(req, resp, actor, Long.parseLong(path.substring(1))); return; }
+        if (path.matches("^/\\d+/edit$")) { editForm(req, resp, actor, Long.parseLong(path.split("/")[1])); return; }
+        resp.sendError(404);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        String path = req.getPathInfo();
+        User actor = (User) req.getSession().getAttribute(AuthService.SESSION_USER);
+
+        if (path == null || "/".equals(path)) {
+            Map<String, String> p = paramMap(req);
+            ProjectService.Result r = projectService.create(actor, p);
+            if (!r.ok) {
+                req.setAttribute("activeNav", "projects");
+                req.setAttribute("mode", "create");
+                req.setAttribute("formAction", req.getContextPath() + "/manager/projects");
+                req.setAttribute("errorMessage", r.message);
+                req.setAttribute("form", p);
+                req.setAttribute("managers", projectService.getUserDao().findManagers());
+                req.setAttribute("generatedCode", projectService.getProjectDao().nextProjectCode());
+                req.getRequestDispatcher("/WEB-INF/views/manager/project-form.jsp").forward(req, resp);
+                return;
+            }
+            FlashUtil.set(req.getSession(), "success", r.message);
+            resp.sendRedirect(req.getContextPath() + "/manager/projects/" + r.id);
+            return;
+        }
+        if (path.matches("^/\\d+/edit$")) {
+            long id = Long.parseLong(path.split("/")[1]);
+            Map<String, String> p = paramMap(req);
+            ProjectService.Result r = projectService.update(actor, id, p);
+            if (!r.ok) {
+                Project existing = projectService.getProjectDao().findById(id).orElse(null);
+                if (existing == null) { resp.sendError(404); return; }
+                if (!projectService.canManage(actor, existing)) { resp.sendError(403); return; }
+                req.setAttribute("activeNav", "projects");
+                req.setAttribute("mode", "edit");
+                req.setAttribute("formAction", req.getContextPath() + "/manager/projects/" + id + "/edit");
+                req.setAttribute("errorMessage", r.message);
+                req.setAttribute("form", p);
+                req.setAttribute("projectId", id);
+                req.setAttribute("projectCode", existing.getProjectCode());
+                req.setAttribute("managers", projectService.getUserDao().findManagers());
+                req.getRequestDispatcher("/WEB-INF/views/manager/project-form.jsp").forward(req, resp);
+                return;
+            }
+            FlashUtil.set(req.getSession(), "success", r.message);
+            resp.sendRedirect(req.getContextPath() + "/manager/projects/" + id);
+            return;
+        }
+        if (path.matches("^/\\d+/status$")) {
+            long id = Long.parseLong(path.split("/")[1]);
+            ProjectService.Result r = projectService.changeStatus(actor, id, req.getParameter("status"));
+            FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
+            String returnTo = req.getParameter("returnTo");
+            if (returnTo != null && returnTo.startsWith("/manager/projects")) {
+                resp.sendRedirect(req.getContextPath() + returnTo);
+            } else {
+                resp.sendRedirect(req.getContextPath() + "/manager/projects/" + id);
+            }
+            return;
+        }
+        if (path.matches("^/\\d+/archive$")) {
+            long id = Long.parseLong(path.split("/")[1]);
+            ProjectService.Result r = projectService.archive(actor, id);
+            FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
+            resp.sendRedirect(req.getContextPath() + "/manager/projects");
+            return;
+        }
+        if (path.matches("^/\\d+/restore$")) {
+            long id = Long.parseLong(path.split("/")[1]);
+            ProjectService.Result r = projectService.unarchive(actor, id);
+            FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
+            resp.sendRedirect(req.getContextPath() + "/manager/projects/" + id);
+            return;
+        }
+        resp.sendError(404);
+    }
+
+    private void list(HttpServletRequest req, HttpServletResponse resp, User actor) throws ServletException, IOException {
+        String q = ValidationUtil.trim(req.getParameter("q"));
+        String status = ValidationUtil.trim(req.getParameter("status"));
+        String priority = ValidationUtil.trim(req.getParameter("priority"));
+        String from = ValidationUtil.trim(req.getParameter("deadlineFrom"));
+        if (from == null) from = ValidationUtil.trim(req.getParameter("from"));
+        String to = ValidationUtil.trim(req.getParameter("deadlineTo"));
+        if (to == null) to = ValidationUtil.trim(req.getParameter("to"));
+        String archived = ValidationUtil.trim(req.getParameter("archived"));
+        String sort = ValidationUtil.trim(req.getParameter("sort"));
+        String scope = ValidationUtil.trim(req.getParameter("scope"));
+        boolean myOnly = "my".equalsIgnoreCase(scope);
+        Long managerId = (actor.getRole().name().equals("ADMIN") && !myOnly) ? null : actor.getId();
+        if (archived == null || archived.isBlank()) archived = "active";
+        List<Project> projects = projectService.getProjectDao().search(managerId, q, status, priority, from, to, archived, sort);
+        req.setAttribute("projects", projects);
+        req.setAttribute("q", q); req.setAttribute("statusFilter", status); req.setAttribute("priorityFilter", priority);
+        req.setAttribute("deadlineFrom", from); req.setAttribute("deadlineTo", to); req.setAttribute("archivedFilter", archived);
+        req.setAttribute("sort", sort == null ? "newest" : sort);
+        req.setAttribute("myOnly", myOnly);
+        req.setAttribute("statuses", ProjectStatus.values());
+        req.setAttribute("priorities", ProjectPriority.values());
+        req.setAttribute("totalCount", projects.size());
+        req.setAttribute("activeNav", "archived".equalsIgnoreCase(archived) ? "projects-archived" : "projects");
+        req.getRequestDispatcher("/WEB-INF/views/manager/projects.jsp").forward(req, resp);
+    }
+
+    private void newForm(HttpServletRequest req, HttpServletResponse resp, User actor) throws ServletException, IOException {
+        req.setAttribute("mode", "create");
+        req.setAttribute("formAction", req.getContextPath() + "/manager/projects");
+        req.setAttribute("managers", projectService.getUserDao().findManagers());
+        Map<String, String> form = new HashMap<>();
+        form.put("managerId", String.valueOf(actor.getId()));
+        form.put("department", actor.getDepartment());
+        form.put("status", "NOT_STARTED");
+        form.put("priority", "MEDIUM");
+        req.setAttribute("form", form);
+        req.setAttribute("generatedCode", projectService.getProjectDao().nextProjectCode());
+        req.getRequestDispatcher("/WEB-INF/views/manager/project-form.jsp").forward(req, resp);
+    }
+
+    private void view(HttpServletRequest req, HttpServletResponse resp, User actor, long id) throws ServletException, IOException {
+        Project p = projectService.getProjectDao().findById(id).orElse(null);
+        if (p == null) { resp.sendError(404); return; }
+        if (!projectService.canView(actor, p)) { resp.sendError(403); return; }
+        req.setAttribute("project", p);
+        req.setAttribute("activities", projectService.getLogDao().recentForEntity("PROJECT", id, 20));
+        req.getRequestDispatcher("/WEB-INF/views/manager/project-view.jsp").forward(req, resp);
+    }
+
+    private void editForm(HttpServletRequest req, HttpServletResponse resp, User actor, long id) throws ServletException, IOException {
+        Project p = projectService.getProjectDao().findById(id).orElse(null);
+        if (p == null) { resp.sendError(404); return; }
+        if (!projectService.canManage(actor, p)) { resp.sendError(403); return; }
+        req.setAttribute("mode", "edit");
+        req.setAttribute("formAction", req.getContextPath() + "/manager/projects/" + id + "/edit");
+        req.setAttribute("projectId", id);
+        req.setAttribute("projectCode", p.getProjectCode());
+        req.setAttribute("managers", projectService.getUserDao().findManagers());
+        Map<String, String> form = new HashMap<>();
+        form.put("projectName", p.getProjectName());
+        form.put("description", p.getDescription());
+        form.put("projectCategory", p.getProjectCategory());
+        form.put("clientName", p.getClientName());
+        form.put("clientContactPerson", p.getClientContactPerson());
+        form.put("clientEmail", p.getClientEmail());
+        form.put("clientPhone", p.getClientPhone());
+        form.put("startDate", p.getStartDate() == null ? "" : p.getStartDate().toString());
+        form.put("expectedCompletionDate", p.getExpectedCompletionDate() == null ? "" : p.getExpectedCompletionDate().toString());
+        form.put("deadline", p.getDeadline() == null ? "" : p.getDeadline().toString());
+        form.put("managerId", String.valueOf(p.getManagerId()));
+        form.put("department", p.getDepartment());
+        form.put("priority", p.getPriority().name());
+        form.put("status", p.getStatus().name());
+        req.setAttribute("form", form);
+        req.getRequestDispatcher("/WEB-INF/views/manager/project-form.jsp").forward(req, resp);
+    }
+
+    private Map<String, String> paramMap(HttpServletRequest req) {
+        Map<String, String> m = new HashMap<>();
+        for (String k : List.of("projectName","description","projectCategory","clientName","clientContactPerson","clientEmail","clientPhone",
+                "startDate","expectedCompletionDate","deadline","managerId","department","priority","status")) {
+            m.put(k, req.getParameter(k));
+        }
+        return m;
+    }
+}

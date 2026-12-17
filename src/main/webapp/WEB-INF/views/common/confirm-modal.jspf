@@ -1,0 +1,15 @@
+<div class="modal-overlay" id="confirmModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+        <h3 id="confirmModalTitle">Please confirm</h3>
+        <p id="confirmModalMessage">Are you sure?</p>
+        <form id="confirmModalForm" method="post" action="#">
+            <input type="hidden" name="_csrf" value="${csrfToken}">
+            <input type="hidden" name="active" id="confirmModalActive" value="">
+            <input type="hidden" name="returnTo" value="">
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-confirm-close="1">Cancel</button>
+                <button type="submit" class="btn btn-danger" id="confirmModalSubmit">Confirm</button>
+            </div>
+        </form>
+    </div>
+</div>
