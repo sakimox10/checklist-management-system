@@ -1,3 +1,65 @@
+// ---------------------------------------------------------------------------------------------
+// Junk-text check for every reason and comment box. Same rules and messages as TextCheck.java on the server.
+// A textarea with data-junk-check="comment" (or "reason", ...) is checked when its form is sent.
+// ---------------------------------------------------------------------------------------------
+var CmsText = (function () {
+  var weak = ['test', 'testing', 'ok', 'okay', 'hi', 'hello', 'na', 'n/a', 'none', 'nil', 'abc', 'xyz', 'asdf', 'qwerty', 'reason', 'no reason', 'deactivate', 'deactivated', 'done', 'yes', 'no', 'nothing', 'comment', 'changes', 'change'];
+  function check(v, what) {
+    var w = what || 'reason';
+    var r = (v || '').trim().replace(/\s+/g, ' ');
+    if (!r) return 'Please enter a ' + w + '.';
+    if (weak.indexOf(r.toLowerCase().replace(/[^a-z/ ]/g, '').trim()) >= 0) return 'Please enter a meaningful ' + w + '.';
+    if (r.length < 15) return 'The ' + w + ' must be at least 15 characters long.';
+    if (/(\p{L})\1\1/u.test(r.toLowerCase())) return 'Please enter a meaningful ' + w + ' (no letter repeated again and again).';
+    var tokens = r.split(' '), real = 0, distinct = [];
+    for (var i = 0; i < tokens.length; i++) {
+      var letters = tokens[i].replace(/[^\p{L}]/gu, '').toLowerCase();
+      if (letters.length > 20) return 'Please enter a meaningful ' + w + ' (one word is too long, use spaces between words).';
+      if (letters.length >= 4 && !/[aeiouy\u00e0-\u00ff]/.test(letters)) return 'Please enter a meaningful ' + w + ' (use real words).';
+      if (letters.length >= 2) { real++; if (distinct.indexOf(letters) < 0) distinct.push(letters); }
+    }
+    if (real < 3 || distinct.length < 3) return 'Please enter a meaningful ' + w + ' (at least 3 real words).';
+    return '';
+  }
+  function errorBox(field) {
+    var box = field.parentNode.querySelector('.field-error[data-junk-error]') || field.parentNode.querySelector('.field-error');
+    if (!box) {
+      box = document.createElement('div'); box.className = 'field-error'; box.setAttribute('data-junk-error', '');
+      field.insertAdjacentElement('afterend', box);
+    }
+    return box;
+  }
+  function show(field, msg) {
+    var box = errorBox(field);
+    box.textContent = msg || '';
+    field.classList.toggle('is-invalid', !!msg);
+    if (msg) field.setAttribute('aria-invalid', 'true'); else field.removeAttribute('aria-invalid');
+  }
+  // Returns true when every checked field in the form is fine; shows the first problem otherwise.
+  // data-junk-when="CHANGES_REQUESTED": only checked when the button pressed has that value (e.g. Request changes, not Approve).
+  function checkForm(form, submitter) {
+    var ok = true;
+    form.querySelectorAll('[data-junk-check]').forEach(function (f) {
+      var when = f.getAttribute('data-junk-when');
+      if (f.disabled || f.closest('[hidden]') || (when && (!submitter || submitter.value !== when))) { show(f, ''); return; }
+      var msg = check(f.value, f.getAttribute('data-junk-check'));
+      show(f, msg);
+      if (msg && ok) { ok = false; f.focus(); }
+    });
+    return ok;
+  }
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form.querySelector || !form.querySelector('[data-junk-check]')) return;
+    if (!checkForm(form, e.submitter)) { e.preventDefault(); e.stopImmediatePropagation(); }
+  }, true);
+  document.addEventListener('input', function (e) {
+    var f = e.target;
+    if (f && f.hasAttribute && f.hasAttribute('data-junk-check') && f.classList.contains('is-invalid')) show(f, check(f.value, f.getAttribute('data-junk-check')));
+  });
+  return { check: check, checkForm: checkForm, show: show };
+})();
+
 /* Checklist Management System - UI behavior */
 (function () {
   // Password toggle
@@ -187,8 +249,6 @@
   var reason = document.getElementById('deactivateReason');
   var err = document.getElementById('deactivateReasonError');
   var nameEl = document.getElementById('deactivateUserName');
-  var weak = ['test', 'testing', 'ok', 'okay', 'hi', 'hello', 'na', 'n/a', 'none', 'nil', 'abc', 'xyz', 'asdf', 'qwerty', 'reason', 'no reason', 'deactivate', 'deactivated', 'done', 'yes', 'no', 'nothing'];
-
   function open(btn) {
     closeAllMenus(null);
     form.action = btn.getAttribute('data-deactivate');
@@ -201,17 +261,7 @@
     reason.focus();
   }
   function close() { modal.classList.remove('show'); }
-  function check(v) {
-    var r = (v || '').trim().replace(/\s+/g, ' ');
-    if (!r) return 'Please enter a reason for deactivation.';
-    if (weak.indexOf(r.toLowerCase().replace(/[^a-z/ ]/g, '').trim()) >= 0) return 'Please enter a meaningful reason for deactivation.';
-    if (r.length < 15) return 'The reason must be at least 15 characters long.';
-    var words = r.split(' ').map(function (w) { return w.replace(/[^A-Za-z\u00C0-\u024F]/g, '').toLowerCase(); })
-      .filter(function (w) { return w.length >= 2 && !/^(.)\1+$/.test(w); });
-    var distinct = words.filter(function (w, i) { return words.indexOf(w) === i; });
-    if (words.length < 2 || distinct.length < 2) return 'Please enter a meaningful reason for deactivation (at least two real words).';
-    return '';
-  }
+  function check(v) { return CmsText.check(v, 'reason for deactivation'); }
   document.querySelectorAll('[data-deactivate]').forEach(function (b) {
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); open(b); });
   });
@@ -417,8 +467,16 @@ var CmsPop = (function () {
       tbodies.forEach(function (tb) {
         var list = rows.filter(function (r) { return r.parentNode === tb; });
         var hasDate = list.some(function (r) { return r.hasAttribute('data-lt-date'); });
+        // grouped lists (data-lt-group, e.g. checklist sections): sections keep their order, rows sort inside them
+        var groupOrder = {};
+        list.forEach(function (r) { var g = r.getAttribute('data-lt-group'); if (g !== null && !(g in groupOrder)) groupOrder[g] = +r.getAttribute('data-lt-idx'); });
+        var grouped = Object.keys(groupOrder).length > 0;
         list.sort(function (a, b) {
           var ia = +a.getAttribute('data-lt-idx'), ib = +b.getAttribute('data-lt-idx');
+          if (grouped) {
+            var ga = groupOrder[a.getAttribute('data-lt-group')], gb = groupOrder[b.getAttribute('data-lt-group')];
+            if (ga !== gb) return ga - gb;
+          }
           if (s === 'name_asc' || s === 'name_desc') {
             var c = nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' });
             return (s === 'name_asc' ? c : -c) || ia - ib;
@@ -430,6 +488,23 @@ var CmsPop = (function () {
           return ia - ib; // newest first = the page's own order
         });
         list.forEach(function (r) { tb.appendChild(r); });
+        if (grouped) {
+          // one heading per section, above its first visible row
+          var colCount = (tb.parentNode.querySelector('thead tr') || { children: [1] }).children.length;
+          tb.querySelectorAll('tr[data-group-head]').forEach(function (h) { h.remove(); });
+          var last = null;
+          list.forEach(function (r) {
+            if (r.classList.contains('lt-hide')) return;
+            var g = r.getAttribute('data-lt-group');
+            if (g === last) return;
+            last = g;
+            var h = document.createElement('tr');
+            h.className = 'group-row'; h.setAttribute('data-lt-skip', ''); h.setAttribute('data-group-head', '');
+            var th = document.createElement('th'); th.colSpan = colCount; th.scope = 'colgroup'; th.textContent = g;
+            h.appendChild(th);
+            tb.insertBefore(h, r);
+          });
+        }
         var empty = tb.querySelector('tr.lt-empty');
         var visible = list.some(function (r) { return !r.classList.contains('lt-hide'); });
         if (!visible && list.length) {
@@ -644,7 +719,93 @@ var CmsPop = (function () {
   modal.querySelectorAll('[data-changes-close]').forEach(function (b) { b.addEventListener('click', close); });
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
-  form.addEventListener('submit', function (e) {
-    if (text.value.trim().length < 10) { e.preventDefault(); err.textContent = 'Please say what needs to change (at least 10 characters).'; text.focus(); }
+  // the junk-text check (data-junk-check on the textarea) runs on submit
+})();
+
+// ---------------------------------------------------------------------------------------------
+// Page bar "Go to page": type a number and press Enter. Numbers outside 1..last go to the nearest page.
+// ---------------------------------------------------------------------------------------------
+(function () {
+  document.querySelectorAll('[data-pager-go]').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var input = form.querySelector('input[name="page"]');
+      var pages = parseInt(form.getAttribute('data-pages'), 10) || 1;
+      var n = parseInt(input.value, 10);
+      if (isNaN(n)) { input.focus(); return; }
+      n = Math.min(Math.max(n, 1), pages);
+      window.location.href = form.getAttribute('action') + '?page=' + n + (form.getAttribute('data-query') || '');
+    });
   });
+})();
+
+// ---------------------------------------------------------------------------------------------
+// "Why?" popup for deactivating a template or a template step (same feel as user deactivation).
+// ---------------------------------------------------------------------------------------------
+(function () {
+  var modal = document.getElementById('reasonModal');
+  if (!modal) return;
+  var form = document.getElementById('reasonForm');
+  var text = document.getElementById('reasonText');
+  var title = document.getElementById('reasonModalTitle');
+  var msg = modal.querySelector('[data-reason-message]');
+  var confirmBtn = modal.querySelector('[data-reason-confirm]');
+  function close() { modal.classList.remove('show'); }
+  document.querySelectorAll('[data-reason-open]').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      form.action = b.getAttribute('data-reason-open');
+      title.textContent = b.getAttribute('data-reason-title') || 'Deactivate?';
+      msg.textContent = b.getAttribute('data-reason-message') || '';
+      confirmBtn.textContent = b.getAttribute('data-reason-confirm') || 'Confirm deactivation';
+      text.value = '';
+      CmsText.show(text, '');
+      modal.classList.add('show');
+      text.focus();
+    });
+  });
+  modal.querySelectorAll('[data-reason-close]').forEach(function (b) { b.addEventListener('click', close); });
+  modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+
+// ---------------------------------------------------------------------------------------------
+// Archive project: a reason is required; "Other" shows a comment box that must be real text.
+// ---------------------------------------------------------------------------------------------
+(function () {
+  var modal = document.getElementById('archiveModal');
+  if (!modal) return;
+  var form = modal.querySelector('[data-archive-form]');
+  var sel = document.getElementById('archiveReason');
+  var selErr = document.getElementById('archiveReasonError');
+  var other = modal.querySelector('[data-archive-other]');
+  var comment = document.getElementById('archiveComment');
+  function sync() {
+    var isOther = sel.value === 'OTHER';
+    other.hidden = !isOther;
+    comment.disabled = !isOther;
+    if (!isOther) CmsText.show(comment, '');
+  }
+  function close() { modal.classList.remove('show'); }
+  document.querySelectorAll('[data-archive-open]').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.preventDefault();
+      sel.value = ''; comment.value = ''; selErr.textContent = ''; sel.classList.remove('is-invalid');
+      sync();
+      modal.classList.add('show');
+      sel.focus();
+    });
+  });
+  sel.addEventListener('change', function () { selErr.textContent = ''; sel.classList.remove('is-invalid'); sync(); if (sel.value === 'OTHER') comment.focus(); });
+  form.addEventListener('submit', function (e) {
+    if (!sel.value) {
+      e.preventDefault();
+      selErr.textContent = 'Choose a reason for archiving this project.';
+      sel.classList.add('is-invalid');
+      sel.focus();
+    }
+  });
+  modal.querySelectorAll('[data-archive-close]').forEach(function (b) { b.addEventListener('click', close); });
+  modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 })();

@@ -4,22 +4,20 @@ PASS wrong password refused
 PASS failed login recorded as FAILED
 PASS no password text stored in audit logs
 PASS edit page shows locked name/email/role
-PASS edit page shows editable Employee ID for employee
+PASS v4: edit page shows Employee ID locked, no input
 PASS no-change edit shows exact message
 PASS no-change edit leaves updated_at alone
 PASS no-change edit writes no audit record
-PASS duplicate Employee ID refused with exact message
-PASS duplicate refused leaves ID unchanged
-PASS bad Employee ID format refused
+PASS v4: changing Employee ID refused
+PASS v4: refused change leaves ID unchanged
+PASS v4: new ID with other edits refused as a whole
 PASS real edit shows exact success message
-PASS Employee ID changed and upper-cased
+PASS Employee ID kept
 PASS phone changed
 PASS locked fields ignored
-PASS EMPLOYEE_ID_CHANGED audited with old and new
+PASS no EMPLOYEE_ID_CHANGED audit any more
 PASS EMPLOYEE_UPDATED audited with phone change
-PASS old ID retired, not reusable
-PASS retired ID EMP001 cannot be given to someone else
-PASS new employee gets an ID above manual EMP010
+PASS new employee gets the next ID after every ID used before
 PASS manager gets no Employee ID
 PASS non-employee edit has no Employee ID field
 PASS deactivation refused for blank reason
@@ -58,4 +56,4 @@ PASS audit logs are read-only (POST refused)
 PASS manager can open audit logs
 PASS manager does not see admin's user-management records
 
-59 of 59 checks passed
+57 of 57 checks passed

@@ -88,7 +88,7 @@
                                         <c:when test="${d.clientDecision == 'ACCEPTED'}"><span class="badge badge-client-ok">Accepted</span></c:when>
                                         <c:otherwise><span class="badge badge-client-changes">Changes requested</span></c:otherwise></c:choose></td>
                                     <td><div class="client-note" style="margin:0;"><c:out value="${empty d.clientComment ? '—' : d.clientComment}"/></div></td>
-                                    <td class="nowrap"><c:out value="${d.clientDecisionAt}"/></td>
+                                    <td class="nowrap"><c:out value="${cms:when(d.clientDecisionAt)}"/></td>
                                     <td><a class="btn ${d.clientChangesOpen ? 'btn-primary' : 'btn-secondary'} btn-sm" href="${ctx}/checklist/items/${d.itemId}#documents">${d.clientChangesOpen ? 'Upload new version' : 'Open item'}</a></td>
                                 </tr>
                             </c:forEach>

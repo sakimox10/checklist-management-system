@@ -27,6 +27,6 @@ public class UserStatusEvent {
     public LocalDateTime getPerformedAt() { return performedAt; }
     public void setPerformedAt(LocalDateTime performedAt) { this.performedAt = performedAt; }
     public String getPerformedAtText() {
-        return performedAt == null ? "" : performedAt.format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm:ss"));
+        return com.checklist.util.Dates.when(performedAt);
     }
 }

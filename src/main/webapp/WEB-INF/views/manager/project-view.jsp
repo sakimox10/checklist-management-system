@@ -27,14 +27,7 @@
                 <a class="btn btn-secondary" href="${pageContext.request.contextPath}/manager/projects/${project.id}/edit">Edit project</a>
                 </c:if>
                 <c:if test="${canManage && !project.archived}">
-                    <form method="post" action="${pageContext.request.contextPath}/manager/projects/${project.id}/archive" style="display:inline;">
-                        <input type="hidden" name="_csrf" value="${csrfToken}">
-                        <button type="submit" class="btn btn-danger"
-                                data-confirm="Archive this project? It will be hidden from the default project list but its records will be preserved."
-                                data-confirm-title="Archive project"
-                                data-confirm-label="Archive project"
-                                data-confirm-danger="true">Archive</button>
-                    </form>
+                    <button type="button" class="btn btn-danger" data-archive-open>Archive</button>
                 </c:if>
                 <c:if test="${canManage && project.archived}">
                     <form method="post" action="${pageContext.request.contextPath}/manager/projects/${project.id}/restore" style="display:inline;">
@@ -119,9 +112,10 @@
                         <div class="detail-item"><div class="detail-label">Client / Company</div><div class="detail-value"><c:out value="${project.clientName}"/></div></div>
                         <div class="detail-item"><div class="detail-label">Responsible manager</div><div class="detail-value"><c:out value="${project.managerName}"/></div></div>
                         <div class="detail-item"><div class="detail-label">Department</div><div class="detail-value"><c:out value="${project.department}"/></div></div>
-                        <div class="detail-item"><div class="detail-label">Deadline</div><div class="detail-value"><c:out value="${project.deadline}"/></div></div>
+                        <div class="detail-item"><div class="detail-label">Deadline</div><div class="detail-value"><c:out value="${cms:when(project.deadline)}"/></div></div>
                         <c:if test="${project.archived}"><div class="detail-item"><div class="detail-label">Previous status</div><div class="detail-value"><c:out value="${empty project.previousStatus ? project.status.label : project.previousStatus.label}"/></div></div></c:if>
-                        <c:if test="${project.archived}"><div class="detail-item"><div class="detail-label">Archived at</div><div class="detail-value"><c:out value="${project.archivedAt}"/></div></div></c:if>
+                        <c:if test="${project.archived}"><div class="detail-item"><div class="detail-label">Archived at</div><div class="detail-value"><c:out value="${cms:when(project.archivedAt)}"/></div></div></c:if>
+                        <c:if test="${project.archived && not empty project.archiveReason}"><div class="detail-item"><div class="detail-label">Archive reason</div><div class="detail-value" data-archive-reason><c:out value="${project.archiveReasonText}"/></div></div></c:if>
                         <c:if test="${project.archived}"><div class="detail-item"><div class="detail-label">Archived by</div><div class="detail-value"><c:out value="${empty project.archivedByName ? '-' : project.archivedByName}"/></div></div></c:if>
                     </div>
                 </div>
@@ -137,12 +131,12 @@
                             </c:choose></div></div>
                         <div class="detail-item"><div class="detail-label">Client phone</div><div class="detail-value"><c:out value="${empty project.clientPhone ? '—' : project.clientPhone}"/></div></div>
                         <div class="detail-item"><div class="detail-label">Priority</div><div class="detail-value"><span class="badge badge-${fn:toLowerCase(project.priority.name())}"><c:out value="${project.priority.label}"/></span></div></div>
-                        <div class="detail-item"><div class="detail-label">Start date</div><div class="detail-value"><c:out value="${project.startDate}"/></div></div>
-                        <div class="detail-item"><div class="detail-label">Expected completion</div><div class="detail-value"><c:out value="${project.expectedCompletionDate}"/></div></div>
-                        <div class="detail-item"><div class="detail-label">Deadline</div><div class="detail-value"><c:out value="${project.deadline}"/></div></div>
+                        <div class="detail-item"><div class="detail-label">Start date</div><div class="detail-value"><c:out value="${cms:when(project.startDate)}"/></div></div>
+                        <div class="detail-item"><div class="detail-label">Expected completion</div><div class="detail-value"><c:out value="${cms:when(project.expectedCompletionDate)}"/></div></div>
+                        <div class="detail-item"><div class="detail-label">Deadline</div><div class="detail-value"><c:out value="${cms:when(project.deadline)}"/></div></div>
                         <div class="detail-item"><div class="detail-label">Project status</div><div class="detail-value"><span class="badge badge-${fn:toLowerCase(project.status.name())}"><c:out value="${project.status.label}"/></span></div></div>
-                        <div class="detail-item"><div class="detail-label">Created</div><div class="detail-value"><c:out value="${project.createdAt}"/></div></div>
-                        <div class="detail-item"><div class="detail-label">Last updated</div><div class="detail-value"><c:out value="${project.updatedAt}"/></div></div>
+                        <div class="detail-item"><div class="detail-label">Created</div><div class="detail-value"><c:out value="${cms:when(project.createdAt)}"/></div></div>
+                        <div class="detail-item"><div class="detail-label">Last updated</div><div class="detail-value"><c:out value="${cms:when(project.updatedAt)}"/></div></div>
                     </div>
                 </div>
 
@@ -207,12 +201,16 @@
                             <div class="table-wrap" id="checklistTable"><table>
                                 <thead><tr><th>Item</th><th>Status</th><th>Assigned to</th><th>Due</th><th>Docs</th><th>Client</th><c:if test="${canManage && !project.archived}"><th>Assign</th><th>Order</th></c:if></tr></thead>
                                 <tbody>
+                                <c:set var="prevSection" value="${null}"/>
                                 <c:forEach var="it" items="${checklistItems}">
-                                    <tr data-lt-name="${fn:escapeXml(it.title)}" data-lt-date="${it.createdAt}" data-lt-status="${it.status.name()}"
+                                    <c:if test="${it.section != prevSection}">
+                                        <tr class="group-row" data-lt-skip data-group-head><th colspan="${canManage && !project.archived ? 8 : 6}" scope="colgroup"><c:out value="${it.section}"/></th></tr>
+                                        <c:set var="prevSection" value="${it.section}"/>
+                                    </c:if>
+                                    <tr data-lt-group="${fn:escapeXml(it.section)}" data-lt-name="${fn:escapeXml(it.title)}" data-lt-date="${it.createdAt}" data-lt-status="${it.status.name()}"
                                         data-lt-assignee="${empty it.assigneeIds ? 'none' : fn:replace(it.assigneeIdsCsv, ',', '|')}" data-lt-priority="${it.priority.name()}"
                                         data-lt-client="${empty it.clientDecision ? '' : (it.clientDecisionStale ? 'waiting' : it.clientDecision)}">
-                                        <td><div class="small muted"><c:out value="${it.section}"/></div>
-                                            <a href="${pageContext.request.contextPath}/checklist/items/${it.id}"><c:out value="${it.title}"/></a>
+                                        <td><a href="${pageContext.request.contextPath}/checklist/items/${it.id}"><c:out value="${it.title}"/></a>
                                             <c:if test="${it.evidenceRequired}"><span class="small muted"> &middot; evidence required</span></c:if>
                                             <c:if test="${!it.clientVisible}"><span class="small muted"> &middot; internal</span></c:if></td>
                                         <td><span class="badge st-${it.statusCss}"><c:out value="${it.status.label}"/></span></td>
@@ -295,8 +293,8 @@
                                     <li class="activity-item">
                                         <div class="activity-dot"></div>
                                         <div>
-                                            <p class="activity-title"><c:out value="${a.description}"/></p>
-                                            <div class="activity-meta"><c:out value="${empty a.actorName ? 'System' : a.actorName}"/> &middot; <c:out value="${a.createdAt}"/></div>
+                                            <p class="activity-title"><c:out value="${cms:phrases(a.description)}"/></p>
+                                            <div class="activity-meta"><c:out value="${empty a.actorName ? 'System' : a.actorName}"/> &middot; <c:out value="${cms:when(a.createdAt)}"/></div>
                                         </div>
                                     </li>
                                 </c:forEach>
@@ -384,6 +382,7 @@
 </div>
 </c:if>
 <%@ include file="/WEB-INF/views/common/confirm-modal.jspf" %>
+<c:if test="${canManage && !project.archived}"><%@ include file="/WEB-INF/views/manager/archive-modal.jspf" %></c:if>
 <script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

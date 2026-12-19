@@ -1,3 +1,56 @@
+# CHANGES: version 4 (19 Dec 2026)
+
+Built on version 3 (the copy you installed and pushed today). Nothing was removed. Tested on a cloud test server set up like
+your Mac (MySQL on India time, Java on Asia/Kolkata, `serverTimezone=UTC` in the database URL), not on your Mac itself.
+
+## What changed
+1. **Times are right (no more 5 h 30 min ahead).** Cause: `db.properties` says `serverTimezone=UTC`, but MySQL on your Mac
+   runs on India time, so the driver read every saved time as UTC and then added 5:30. The app now tells the driver to use
+   this computer's time zone (`DbUtil.withAppTimeZone`, it replaces `serverTimezone` in the URL), so you don't need to edit
+   your `db.properties`. Stored data is not changed. To force a zone, add `db.timeZone=Asia/Kolkata` to `db.properties`.
+   One small leftover: projects archived *before* v4 saved their archive time from Java, so those old archive times show
+   5:30 too early. New archives use the database clock like everything else.
+2. **Readable times everywhere:** "19 Dec, 4:50 PM" (the year is added for other years), dates as "31 Dec 2026".
+   One formatter (`util/Dates.java`, used in pages as `cms:when(...)`).
+3. **One spelling for statuses:** "In Progress", never "IN_PROGRESS" or "IN PROGRESS", in activity, dashboards and Audit Logs
+   (`util/Labels.java`). Older activity lines written with codes are shown with labels too; names typed in capitals are left alone.
+4. **Page bar** (one shared tag `WEB-INF/tags/pager.tag`): First, Previous, page 1 and the last page always shown with two pages
+   either side (1 … 11 12 13 14 15 … 19), Next, Last, and a small "Go to page" box (type a number, press Enter).
+   Audit Logs is the only list that is split into pages today; any new paged list can reuse the tag.
+5. **Employee ID is locked** on Admin > Edit user, like name, email and role. The server refuses a change. IDs are still given
+   automatically (EMP001, EMP002 ...) and never reused.
+6. **Users page:** the three-dot menu has **View** only. Edit and Deactivate (or Activate) are buttons at the top right of the
+   user's page. Deactivation keeps its reason popup and history.
+7. **Templates:** deactivating a template or a single step opens a reason popup. The reason is saved, shown on the template
+   page (when and by whom) and in Audit Logs. Activating again clears it from the page; Audit Logs keeps the history.
+8. **Archive project** opens a popup with a required reason: Completed, Cancelled by client, On hold for a long time,
+   Contract ended, Duplicate or created by mistake, Merged into another project, Other (Other needs a comment).
+   Blocked in the page and on the server without a reason, or with Other and a blank or junk comment. The reason is saved
+   with the project, shown on Archived Projects and the project page, and in Audit Logs. Restore clears it.
+9. **Junk-text check** on every reason and comment box (user, template and step deactivation, archive Other, manager and client
+   Request changes). One rule set on the server (`util/TextCheck.java`) and the same in the page (`CmsText` in `app.js`):
+   at least 15 characters, at least 3 real words separated by spaces, no word longer than 20 letters, longer words need a vowel,
+   no letter repeated 3 or more times in a row. Short abbreviations like GST or PAN are fine. "alr thanks" and keyboard mashing
+   are refused with a clear message under the box. Polite non-changes that are long enough can still pass (question for your mentor).
+10. **Resubmit bug fixed:** after Request changes (manager, or client on a shared document) the employee must upload a new
+    document or version before Submit for review works. The server answers "Upload a new version before resubmitting." and
+    the item page shows that line with the Submit button greyed out.
+11. **Checklist sections show once** as a heading row with their items under it: employee project page, manager project
+    Checklist tab and the client's checklist. Search, filter and sort keep the headings (sorting happens inside each section).
+    Lists that mix several projects (My Work, Review Queue) keep the small section label on each row.
+
+## Database
+Run **one new script** on your existing database: `database/migration_v4_fixes.sql` (after v3).
+It only adds columns (`projects.archive_reason`, `projects.archive_comment`, `deactivation_reason/at/by` on templates and template
+steps, `project_checklist_items.needs_new_version`) and marks items that were already sent back with Request changes and not
+re-uploaded since. No DROP, no DELETE; safe to run twice (tested). If you forget it, the "Database upgrade needed" page appears.
+
+## Tests (cloud test server)
+522 of 522 automated checks pass (437 earlier checks, updated where v4 changes the rules, plus 85 new in `tests/test_v4_fixes.py`),
+and 22 real-browser checks of the new popups, inline messages, page bar and section headings. See `tests/results/SUMMARY.md`.
+
+---------------------------------------------------------------------------------------------------
+
 # CHANGES: version 3 (19 Dec 2026)
 
 Built on top of version 2 and the fixes from 18 Dec (Projects menu View only, "No changes detected", Add to team popup,

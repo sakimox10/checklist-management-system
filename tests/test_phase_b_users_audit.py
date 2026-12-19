@@ -27,7 +27,7 @@ check("no password text stored in audit logs", sql("select count(*) from audit_l
 # --- edit: no-change
 st, h, body = admin.get("/admin/users/4/edit")
 check("edit page shows locked name/email/role", "(locked)" in body and 'name="fullName"' not in body and 'name="role"' not in body)
-check("edit page shows editable Employee ID for employee", 'name="employeeId"' in body and "readonly" not in re.search(r'<input[^>]*name="employeeId"[^>]*>', body).group(0))
+check("v4: edit page shows Employee ID locked, no input", 'name="employeeId"' not in body and 'data-locked="employeeId"' in body and "EMP001" in body)
 before = sql("select updated_at from users where id=4")
 audit_before = sql("select count(*) from audit_logs")
 form = dict(phone=sql("select coalesce(phone,'') from users where id=4"), department=sql("select department from users where id=4"),
@@ -37,38 +37,34 @@ check("no-change edit shows exact message", "No changes detected. Nothing to upd
 check("no-change edit leaves updated_at alone", sql("select updated_at from users where id=4") == before)
 check("no-change edit writes no audit record", sql("select count(*) from audit_logs") == audit_before)
 
-# --- edit: duplicate Employee ID
+# --- v4: Employee ID is locked (user's decision 2026-12-19); the server refuses any change
 admin.get("/admin/users/4/edit")
 st, loc, body = admin.post("/admin/users/4/edit", dict(form, employeeId="EMP002"))
-check("duplicate Employee ID refused with exact message", "This Employee ID already exists. Please enter a different ID." in body, flash(body))
-check("duplicate refused leaves ID unchanged", sql("select employee_id from users where id=4") == "EMP001")
+check("v4: changing Employee ID refused", "be changed" in body, flash(body))
+check("v4: refused change leaves ID unchanged", sql("select employee_id from users where id=4") == "EMP001")
 admin.get("/admin/users/4/edit")
-st, loc, body = admin.post("/admin/users/4/edit", dict(form, employeeId="EMP02X"))
-check("bad Employee ID format refused", "EMP followed by at least 3 digits" in body, flash(body))
+st, loc, body = admin.post("/admin/users/4/edit", dict(form, employeeId="emp010", phone="555-0188"))
+check("v4: new ID with other edits refused as a whole", "be changed" in body and sql("select coalesce(phone,'') from users where id=4") != "555-0188", flash(body))
 
-# --- edit: real change of Employee ID + phone, and name/email/role posted anyway are ignored
+# --- edit: phone change without employeeId field; name/email/role posted anyway are ignored
 admin.get("/admin/users/4/edit")
-st, loc, body = admin.post("/admin/users/4/edit", dict(form, employeeId="emp010", phone="555-0199",
-                                                         fullName="Hacked Name", email="x@y.z", role="ADMIN"))
+f4 = {k: v for k, v in form.items() if k != "employeeId"}
+st, loc, body = admin.post("/admin/users/4/edit", dict(f4, phone="555-0199", fullName="Hacked Name", email="x@y.z", role="ADMIN"))
 check("real edit shows exact success message", "Changes saved successfully." in body, flash(body))
-check("Employee ID changed and upper-cased", sql("select employee_id from users where id=4") == "EMP010")
+check("Employee ID kept", sql("select employee_id from users where id=4") == "EMP001")
 check("phone changed", sql("select phone from users where id=4") == "555-0199")
 check("locked fields ignored", sql("select concat(full_name,'|',email,'|',role) from users where id=4") != "Hacked Name|x@y.z|ADMIN"
       and sql("select role from users where id=4") == "EMPLOYEE")
-check("EMPLOYEE_ID_CHANGED audited with old and new", sql("select concat(previous_value,'>',new_value) from audit_logs where action='EMPLOYEE_ID_CHANGED' order by id desc limit 1") == "EMP001>EMP010")
+check("no EMPLOYEE_ID_CHANGED audit any more", sql("select count(*) from audit_logs where action='EMPLOYEE_ID_CHANGED'") == "0")
 check("EMPLOYEE_UPDATED audited with phone change", "555-0199" in sql("select new_value from audit_logs where action='EMPLOYEE_UPDATED' order by id desc limit 1"))
-check("old ID retired, not reusable", sql("select count(*) from employee_id_registry where employee_id='EMP001' and retired_at is not null") == "1")
-admin.get("/admin/users/5/edit")
-f5 = dict(phone="", department=sql("select department from users where id=5"), designation=sql("select designation from users where id=5"), employeeId="EMP001")
-st, loc, body = admin.post("/admin/users/5/edit", f5)
-check("retired ID EMP001 cannot be given to someone else", "This Employee ID already exists. Please enter a different ID." in body, flash(body))
 
-# --- new employee gets next free ID, skipping the manual EMP010
+# --- new employee gets the next free ID, never one used before
 admin.get("/admin/users/new")
 st, loc, body = admin.post("/admin/users", dict(fullName="Test Hire", email="test.hire@checklist.local", phone="", department="QA",
                                               designation="Analyst", role="EMPLOYEE", status="ACTIVE", password="Hire@12345"))
 newid = sql("select employee_id from users where email='test.hire@checklist.local'")
-check("new employee gets an ID above manual EMP010", newid == "EMP011", newid)
+maxid = sql("select max(cast(substring(employee_id,4) as unsigned)) from employee_id_registry where employee_id <> %r" % newid)
+check("new employee gets the next ID after every ID used before", newid == "EMP%03d" % (int(maxid) + 1), newid + " after " + maxid)
 admin.get("/admin/users/new")
 admin.post("/admin/users", dict(fullName="Test Manager", email="test.mgr@checklist.local", phone="", department="QA",
                                 designation="Lead", role="MANAGER", status="ACTIVE", password="Mgr@123456"))

@@ -100,9 +100,9 @@ public class ManagerProjectsServlet extends HttpServlet {
         }
         if (path.matches("^/\\d+/archive$")) {
             long id = Long.parseLong(path.split("/")[1]);
-            ProjectService.Result r = projectService.archive(actor, id);
+            ProjectService.Result r = projectService.archive(actor, id, req.getParameter("archiveReason"), req.getParameter("archiveComment"));
             FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
-            resp.sendRedirect(req.getContextPath() + "/manager/projects");
+            resp.sendRedirect(req.getContextPath() + (r.ok ? "/manager/projects" : "/manager/projects/" + id));
             return;
         }
         if (path.matches("^/\\d+/restore$")) {
@@ -207,6 +207,7 @@ public class ManagerProjectsServlet extends HttpServlet {
         req.setAttribute("progress", prog);
         req.setAttribute("progressPercent", com.checklist.dao.ChecklistItemDao.percent(prog));
         if (projectService.canManage(actor, p)) req.setAttribute("templates", new com.checklist.dao.TemplateDao().findActive());
+        req.setAttribute("archiveReasons", com.checklist.model.ArchiveReason.values());
         req.getRequestDispatcher("/WEB-INF/views/manager/project-view.jsp").forward(req, resp);
     }
 

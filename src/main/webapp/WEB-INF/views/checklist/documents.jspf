@@ -18,7 +18,7 @@
                             <a class="btn btn-secondary btn-sm" href="${ctx}/checklist/documents/${d.id}/download">Download latest</a>
                         </div>
                         <c:if test="${not empty d.clientDecision && not empty d.clientComment}">
-                            <div class="history-reason" style="margin-top:8px;"><strong>Client on v${d.clientDecisionVersion}</strong> &middot; <c:out value="${d.clientDecisionAt}"/><br><c:out value="${d.clientComment}"/></div>
+                            <div class="history-reason" style="margin-top:8px;"><strong>Client on v${d.clientDecisionVersion}</strong> &middot; <c:out value="${cms:when(d.clientDecisionAt)}"/><br><c:out value="${d.clientComment}"/></div>
                         </c:if>
                         <details style="margin-top:8px;"><summary class="small" style="cursor:pointer;">Versions (${fn:length(d.versions)})</summary>
                             <div class="table-wrap"><table>

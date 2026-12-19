@@ -63,5 +63,5 @@ public class DocumentVersion {
         if (sizeBytes < 1024 * 1024) return String.format("%.1f KB", sizeBytes / 1024.0);
         return String.format("%.1f MB", sizeBytes / (1024.0 * 1024));
     }
-    static String fmt(LocalDateTime t) { return t == null ? "" : t.format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")); }
+    static String fmt(LocalDateTime t) { return com.checklist.util.Dates.when(t); }
 }

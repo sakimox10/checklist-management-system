@@ -1,20 +1,27 @@
 # Test results (last run 2026-12-19, cloud test server)
 
 Environment: Java 21, Apache Tomcat 10.1.34, MySQL 8.0.46, Maven (cloud test machine, not your Mac).
+Set up like your Mac for v4: MySQL on India time (+05:30), Java on Asia/Kolkata, database URL with `serverTimezone=UTC`.
 Database: rebuilt for every suite from your original `schema.sql`, `sample_data.sql` and earlier migrations, then upgraded
-with `migration_v2_checklist_platform.sql` and `migration_v3_workflow_updates.sql`, so the tests run on the same shape of database you will have.
+with `migration_v2_checklist_platform.sql`, `migration_v3_workflow_updates.sql` and `migration_v4_fixes.sql`, so the tests run on the same shape of database you will have.
 Each suite drives the real application over HTTP (sign-in, forms with CSRF tokens, uploads, downloads) and checks the database.
 
 | Suite | Checks | Result |
 |---|---|---|
-| `test_phase_b_users_audit.py`: Employee IDs, user edits, deactivation, Audit Logs | 59 | 59 passed |
-| `test_phase_cd_projects_checklist.py`: client isolation, team, templates, claims, workflow, review rules, archive, CSRF, XSS | 81 | 81 passed |
+| `test_phase_b_users_audit.py`: Employee IDs (locked from v4), user edits, deactivation, Audit Logs | 57 | 57 passed |
+| `test_phase_cd_projects_checklist.py`: client isolation, team, templates, claims, workflow, review rules, archive, CSRF, XSS | 82 | 82 passed |
 | `test_phase_e_documents.py`: upload rules, storage, versions, download permissions, client access | 51 | 51 passed |
 | `test_phase_fg_reviews_reset.py`: Review Queue, client progress, password reset | 46 | 46 passed |
 | `test_e2e_all_roles.py`: all four roles end to end | 62 | 62 passed |
 | `test_team_picker.py`: Add to team popup | 35 | 35 passed |
 | `test_v3_changes.py`: several assignees, auto versions, client Accept / Request changes, status rules, search/filter/sort, Show filter, several templates, spacing | 104 | 104 passed |
-| **Total** | **438** | **438 passed, 0 failed** |
+| `test_v4_fixes.py`: local times, time format, status labels, page bar, locked Employee ID, Users menu, template/step reasons, archive reasons, junk-text check (server and page give the same answer), resubmit needs a new upload, section headings, migration re-run | 85 | 85 passed |
+| **Total** | **522** | **522 passed, 0 failed** |
+
+v4 real browser (headless Chrome, `tests/browser_v4.js`): 22 of 22 passed. Users menu View only; Deactivate popup on the user page
+refuses "alr thanks" and keyboard mashing inline; template reason popup and the reason shown after; page bar and Go to page
+(3, and 999 lands on the last page); archive popup (no reason, Other with junk); Request changes junk check; Submit greyed out
+with "Upload a new version before resubmitting."; section headings once, also after sorting; no script errors.
 
 Also checked on the test machine:
 - Real browser (headless Chrome): filter popup is small, Apply with nothing changed does nothing, count badge, sort, search width about a third,

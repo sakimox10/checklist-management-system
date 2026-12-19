@@ -22,7 +22,7 @@
                 <p>User profile and account access details.</p>
             </div>
             <div class="topbar-right">
-                <a class="btn btn-secondary" href="${pageContext.request.contextPath}/admin/users/${userRecord.id}/edit">Edit user</a>
+                <a class="btn btn-secondary" href="${pageContext.request.contextPath}/admin/users/${userRecord.id}/edit">Edit</a>
                 <c:choose>
                     <c:when test="${userRecord.active}">
                         <button type="button" class="btn btn-danger"
@@ -63,8 +63,8 @@
                             <div class="detail-item"><div class="detail-label">Department</div><div class="detail-value"><c:out value="${userRecord.department}"/></div></div>
                             <div class="detail-item"><div class="detail-label">Designation</div><div class="detail-value"><c:out value="${userRecord.designation}"/></div></div>
                             <div class="detail-item"><div class="detail-label">Company / client</div><div class="detail-value"><c:out value="${empty userRecord.companyName ? '—' : userRecord.companyName}"/></div></div>
-                            <div class="detail-item"><div class="detail-label">Account created</div><div class="detail-value"><c:out value="${userRecord.createdAt}"/></div></div>
-                            <div class="detail-item"><div class="detail-label">Last updated</div><div class="detail-value"><c:out value="${userRecord.updatedAt}"/></div></div>
+                            <div class="detail-item"><div class="detail-label">Account created</div><div class="detail-value"><c:out value="${cms:when(userRecord.createdAt)}"/></div></div>
+                            <div class="detail-item"><div class="detail-label">Last updated</div><div class="detail-value"><c:out value="${cms:when(userRecord.updatedAt)}"/></div></div>
                         </div>
                     </div>
                 </div>
@@ -117,8 +117,8 @@
                                             <li class="activity-item">
                                                 <div class="activity-dot"></div>
                                                 <div>
-                                                    <p class="activity-title"><c:out value="${a.description}"/></p>
-                                                    <div class="activity-meta"><c:out value="${empty a.actorName ? 'System' : a.actorName}"/> &middot; <c:out value="${a.createdAt}"/></div>
+                                                    <p class="activity-title"><c:out value="${cms:phrases(a.description)}"/></p>
+                                                    <div class="activity-meta"><c:out value="${empty a.actorName ? 'System' : a.actorName}"/> &middot; <c:out value="${cms:when(a.createdAt)}"/></div>
                                                 </div>
                                             </li>
                                         </c:forEach>

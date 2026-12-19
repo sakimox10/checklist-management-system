@@ -50,14 +50,23 @@ public class TemplateService {
         return Result.ok(UserService.MSG_SAVED, id);
     }
 
-    public Result setActive(User actor, long id, boolean active) {
+    public Result setActive(User actor, long id, boolean active) { return setActive(actor, id, active, null); }
+
+    /** Deactivating needs a reason (same junk-text check as user deactivation); it is kept on the template and in the audit log. */
+    public Result setActive(User actor, long id, boolean active, String reason) {
         if (!isAdmin(actor)) return Result.fail("Only admins can manage templates.");
         ChecklistTemplate t = dao.findById(id);
         if (t == null) return Result.fail("Template not found.");
         if (t.isActive() == active) return Result.ok(UserService.MSG_NO_CHANGES, id);
-        dao.setActive(id, active);
+        String clean = null;
+        if (!active) {
+            String err = UserService.validateReason(reason);
+            if (err != null) return Result.fail(err);
+            clean = reason.trim().replaceAll("\\s+", " ");
+        }
+        dao.setActive(id, active, clean, actor.getId());
         audit.entry(actor, active ? "TEMPLATE_ACTIVATED" : "TEMPLATE_DEACTIVATED", AuditService.M_TEMPLATES).record("TEMPLATE", id)
-                .change(t.isActive() ? "Active" : "Inactive", active ? "Active" : "Inactive").details(t.getName()).write();
+                .change(t.isActive() ? "Active" : "Inactive", active ? "Active" : "Inactive").reason(clean).details(t.getName()).write();
         return Result.ok(active ? "Template activated." : "Template deactivated. Projects that already use it keep their checklist.", id);
     }
 
@@ -116,14 +125,24 @@ public class TemplateService {
         return Result.ok(UserService.MSG_SAVED, templateId);
     }
 
-    public Result setItemActive(User actor, long templateId, long itemId, boolean active) {
+    public Result setItemActive(User actor, long templateId, long itemId, boolean active) { return setItemActive(actor, templateId, itemId, active, null); }
+
+    public Result setItemActive(User actor, long templateId, long itemId, boolean active, String reason) {
         if (!isAdmin(actor)) return Result.fail("Only admins can manage templates.");
         TemplateItem it = dao.findItem(itemId);
         if (it == null || it.getTemplateId() != templateId) return Result.fail("Step not found.");
-        dao.setItemActive(itemId, active);
+        if (it.isActive() == active) return Result.ok(UserService.MSG_NO_CHANGES, templateId);
+        String clean = null;
+        if (!active) {
+            String err = UserService.validateReason(reason);
+            if (err != null) return Result.fail(err);
+            clean = reason.trim().replaceAll("\\s+", " ");
+        }
+        dao.setItemActive(itemId, active, clean, actor.getId());
         dao.touch(templateId);
         audit.entry(actor, active ? "TEMPLATE_STEP_ACTIVATED" : "TEMPLATE_STEP_DEACTIVATED", AuditService.M_TEMPLATES)
-                .record("TEMPLATE", templateId).details(it.getTitle()).write();
+                .record("TEMPLATE", templateId).change(it.isActive() ? "Active" : "Inactive", active ? "Active" : "Inactive")
+                .reason(clean).details(it.getTitle()).write();
         return Result.ok(active ? "Step activated." : "Step deactivated. It won't be copied to new projects.", templateId);
     }
 

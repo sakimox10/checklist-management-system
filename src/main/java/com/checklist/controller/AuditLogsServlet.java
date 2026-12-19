@@ -16,7 +16,6 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -69,18 +68,12 @@ public class AuditLogsServlet extends HttpServlet {
         int offset = (page - 1) * PAGE_SIZE;
         List<AuditLog> rows = dao.page(f, offset, PAGE_SIZE);
 
-        // page number window: up to 7 numbers around the current page
-        int start = Math.max(1, page - 3), end = Math.min(pages, start + 6);
-        start = Math.max(1, end - 6);
-        List<Integer> numbers = new ArrayList<>();
-        for (int i = start; i <= end; i++) numbers.add(i);
 
         req.setAttribute("activeNav", "audit-logs");
         req.setAttribute("rows", rows);
         req.setAttribute("total", total);
         req.setAttribute("page", page);
         req.setAttribute("pages", pages);
-        req.setAttribute("pageNumbers", numbers);
         req.setAttribute("fromRow", total == 0 ? 0 : offset + 1);
         req.setAttribute("toRow", offset + rows.size());
         req.setAttribute("modules", dao.distinctModules(f.scopeManagerId));

@@ -59,7 +59,7 @@ public class AuditLog {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime v) { this.createdAt = v; }
     public String getCreatedAtText() {
-        return createdAt == null ? "" : createdAt.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm:ss"));
+        return com.checklist.util.Dates.when(createdAt);
     }
 
     public static String prettify(String code) {

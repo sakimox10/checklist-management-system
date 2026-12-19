@@ -72,7 +72,8 @@
                                     <label class="form-label" for="subNote">Note for the reviewer (optional)</label>
                                     <textarea class="form-control" id="subNote" name="note" maxlength="4000" style="min-height:70px;"></textarea>
                                     <c:if test="${item.evidenceRequired && item.documentCount == 0}"><p class="form-hint">Upload at least one evidence document before submitting.</p></c:if>
-                                    <button class="btn btn-primary" type="submit" style="margin-top:10px;">Submit for review</button>
+                                    <c:if test="${item.needsNewVersion}"><p class="resubmit-note" data-needs-new-version>Upload a new version before resubmitting.</p></c:if>
+                                    <button class="btn btn-primary" type="submit" style="margin-top:10px;" ${item.needsNewVersion ? 'disabled title="Upload a new version before resubmitting."' : ''}>Submit for review</button>
                                 </form>
                             </c:if>
                             <c:if test="${isHolder && item.allocationMode == 'SELF' && (item.status.name() == 'ASSIGNED' || item.status.name() == 'IN_PROGRESS')}">
@@ -86,7 +87,8 @@
                                 <form method="post" action="${ctx}/checklist/items/${item.id}/review" style="flex:1 1 100%;">
                                     <input type="hidden" name="_csrf" value="${csrfToken}">
                                     <label class="form-label" for="revComment">Review comment <span class="small muted">(required when requesting changes)</span></label>
-                                    <textarea class="form-control" id="revComment" name="comment" maxlength="4000" style="min-height:80px;"></textarea>
+                                    <textarea class="form-control" id="revComment" name="comment" maxlength="4000" style="min-height:80px;" data-junk-check="comment" data-junk-when="CHANGES_REQUESTED" placeholder="Say what needs to change (at least 15 characters, 3 or more words)."></textarea>
+                                    <div class="field-error" data-junk-error></div>
                                     <div class="action-row" style="margin-top:10px;">
                                         <button class="btn btn-primary" type="submit" name="decision" value="APPROVED">Approve</button>
                                         <button class="btn btn-danger" type="submit" name="decision" value="CHANGES_REQUESTED">Request changes</button>

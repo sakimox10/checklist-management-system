@@ -20,12 +20,27 @@
                 <p><c:out value="${empty template.category ? 'No category' : template.category}"/> &middot; <span class="badge ${template.active ? 'badge-active' : 'badge-inactive'}">${template.active ? 'Active' : 'Inactive'}</span></p>
             </div>
             <div class="topbar-right">
-                <form method="post" action="${tb}/${template.active ? 'deactivate' : 'activate'}"><input type="hidden" name="_csrf" value="${csrfToken}">
-                    <button class="btn ${template.active ? 'btn-danger' : 'btn-primary'}" type="submit">${template.active ? 'Deactivate template' : 'Activate template'}</button></form>
+                <c:choose>
+                    <c:when test="${template.active}">
+                        <button type="button" class="btn btn-danger" data-reason-open="${tb}/deactivate"
+                                data-reason-title="Deactivate this template?"
+                                data-reason-message="It won't be offered for new projects. Projects that already use it keep their checklist."
+                                data-reason-confirm="Deactivate template">Deactivate template</button>
+                    </c:when>
+                    <c:otherwise>
+                        <form method="post" action="${tb}/activate"><input type="hidden" name="_csrf" value="${csrfToken}">
+                            <button class="btn btn-primary" type="submit">Activate template</button></form>
+                    </c:otherwise>
+                </c:choose>
             </div>
         </header>
         <main class="content">
             <%@ include file="/WEB-INF/views/common/messages.jspf" %>
+            <c:if test="${!template.active && not empty template.deactivationReason}">
+                <div class="alert alert-warning deactivation-note" data-template-reason style="margin-bottom:20px;">
+                    <span><strong>Deactivated</strong> <c:out value="${template.deactivatedAtText}"/><c:if test="${not empty template.deactivatedByName}"> by <c:out value="${template.deactivatedByName}"/></c:if>. Reason: <c:out value="${template.deactivationReason}"/></span>
+                </div>
+            </c:if>
             <details class="card add-item" style="margin-bottom:20px; padding:16px 22px;">
                 <summary class="btn btn-secondary btn-sm">Edit name and description</summary>
                 <form method="post" action="${tb}/edit" style="margin-top:14px;">
@@ -60,6 +75,7 @@
                             <c:forEach var="it" items="${s.items}">
                                 <tr class="${it.active ? '' : 'muted'}">
                                     <td><c:out value="${it.title}"/><c:if test="${not empty it.description}"><div class="small muted"><c:out value="${it.description}"/></div></c:if>
+                                        <c:if test="${!it.active && not empty it.deactivationReason}"><div class="small step-reason" data-step-reason>Deactivated <c:out value="${it.deactivatedAtText}"/><c:if test="${not empty it.deactivatedByName}"> by <c:out value="${it.deactivatedByName}"/></c:if>: <c:out value="${it.deactivationReason}"/></div></c:if>
                                         <details class="add-item" style="margin-top:6px;"><summary class="small" style="cursor:pointer; color:var(--navy);">Edit step</summary>
                                         <form method="post" action="${tb}/items/${it.id}/edit" style="margin-top:10px;">
                                             <input type="hidden" name="_csrf" value="${csrfToken}">
@@ -83,7 +99,12 @@
                                     <td class="nowrap">
                                         <form method="post" action="${tb}/items/${it.id}/move-up" style="display:inline;"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn-icon" type="submit" aria-label="Move step up">&uarr;</button></form>
                                         <form method="post" action="${tb}/items/${it.id}/move-down" style="display:inline;"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn-icon" type="submit" aria-label="Move step down">&darr;</button></form>
-                                        <form method="post" action="${tb}/items/${it.id}/${it.active ? 'deactivate' : 'activate'}" style="display:inline;"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn btn-secondary btn-sm" type="submit">${it.active ? 'Deactivate' : 'Activate'}</button></form>
+                                        <c:choose>
+                                            <c:when test="${it.active}"><button type="button" class="btn btn-secondary btn-sm" data-reason-open="${tb}/items/${it.id}/deactivate"
+                                                data-reason-title="Deactivate this step?" data-reason-message="It won't be copied to new projects. Projects that already have it keep it."
+                                                data-reason-confirm="Deactivate step">Deactivate</button></c:when>
+                                            <c:otherwise><form method="post" action="${tb}/items/${it.id}/activate" style="display:inline;"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn btn-secondary btn-sm" type="submit">Activate</button></form></c:otherwise>
+                                        </c:choose>
                                     </td>
                                 </tr>
                             </c:forEach>
@@ -131,6 +152,7 @@
         </main>
     </div>
 </div>
+<%@ include file="/WEB-INF/views/common/reason-modal.jspf" %>
 <script src="${ctx}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

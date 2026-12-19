@@ -84,34 +84,14 @@
                                             <td><c:out value="${u.designation}"/></td>
                                             <td><span class="badge badge-${fn:toLowerCase(u.role.name())}"><c:out value="${u.role.label()}"/></span></td>
                                             <td><span class="badge ${u.active ? 'badge-active' : 'badge-inactive'}">${u.active ? 'Active' : 'Inactive'}</span></td>
-                                            <td><c:out value="${u.createdAt}"/></td>
+                                            <td><c:out value="${cms:when(u.createdAt)}"/></td>
                                             <td>
-                                                <c:set var="rt" value="/admin/users?q=${fn:escapeXml(q)}&role=${fn:escapeXml(roleFilter)}&status=${fn:escapeXml(statusFilter)}&sort=${fn:escapeXml(sort)}"/>
                                                 <div class="action-menu" data-action-menu>
                                                     <button type="button" class="kebab-btn" aria-haspopup="true" aria-expanded="false" aria-label="Actions for <c:out value='${u.fullName}'/>" data-action-menu-toggle>
                                                         <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
                                                     </button>
                                                     <div class="action-menu-list" role="menu">
                                                         <a role="menuitem" href="${pageContext.request.contextPath}/admin/users/${u.id}">View</a>
-                                                        <a role="menuitem" href="${pageContext.request.contextPath}/admin/users/${u.id}/edit">Edit</a>
-                                                        <c:choose>
-                                                            <c:when test="${u.active}">
-                                                                <button type="button" role="menuitem" class="danger"
-                                                                        data-deactivate="${pageContext.request.contextPath}/admin/users/${u.id}/status"
-                                                                        data-user-name="<c:out value='${u.fullName}'/>"
-                                                                        data-return-to="${rt}">Deactivate</button>
-                                                            </c:when>
-                                                            <c:otherwise>
-                                                                <button type="button" role="menuitem"
-                                                                        data-confirm="Activate this user? They will be able to sign in again."
-                                                                        data-confirm-title="Activate user"
-                                                                        data-confirm-label="Activate"
-                                                                        data-confirm-danger="false"
-                                                                        data-action="${pageContext.request.contextPath}/admin/users/${u.id}/status"
-                                                                        data-active="true"
-                                                                        data-return-to="${rt}">Activate</button>
-                                                            </c:otherwise>
-                                                        </c:choose>
                                                     </div>
                                                 </div>
                                             </td>

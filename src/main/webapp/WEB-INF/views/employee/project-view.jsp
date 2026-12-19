@@ -15,7 +15,7 @@
         <header class="topbar"><div class="topbar-left">
             <div class="page-breadcrumb"><a href="${pageContext.request.contextPath}/employee/home">My Work</a><span>/</span><a href="${pageContext.request.contextPath}/employee/projects">My Projects</a><span>/</span><span><c:out value="${project.projectCode}"/></span></div>
             <h1><c:out value="${project.projectName}"/></h1>
-            <p><c:out value="${project.projectCode}"/> &middot; Manager <c:out value="${project.managerName}"/> &middot; Deadline <c:out value="${project.deadline}"/></p></div></header>
+            <p><c:out value="${project.projectCode}"/> &middot; Manager <c:out value="${project.managerName}"/> &middot; Deadline <c:out value="${cms:when(project.deadline)}"/></p></div></header>
         <main class="content">
             <%@ include file="/WEB-INF/views/common/messages.jspf" %>
             <div class="card" style="padding:18px 22px; margin-bottom:20px;">

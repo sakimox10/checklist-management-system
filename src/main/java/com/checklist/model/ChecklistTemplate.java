@@ -43,5 +43,16 @@ public class ChecklistTemplate {
     public java.util.List<TemplateSection> getSections() { return sections; }
     public void setSections(java.util.List<TemplateSection> v) { this.sections = v; }
     public String getUpdatedAtText() { return fmt(updatedAt); }
-    static String fmt(LocalDateTime t) { return t == null ? "" : t.format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")); }
+    static String fmt(LocalDateTime t) { return com.checklist.util.Dates.when(t); }
+
+    private String deactivationReason;
+    private LocalDateTime deactivatedAt;
+    private String deactivatedByName;
+    public String getDeactivationReason() { return deactivationReason; }
+    public void setDeactivationReason(String v) { this.deactivationReason = v; }
+    public LocalDateTime getDeactivatedAt() { return deactivatedAt; }
+    public void setDeactivatedAt(LocalDateTime v) { this.deactivatedAt = v; }
+    public String getDeactivatedByName() { return deactivatedByName; }
+    public void setDeactivatedByName(String v) { this.deactivatedByName = v; }
+    public String getDeactivatedAtText() { return com.checklist.util.Dates.when(deactivatedAt); }
 }

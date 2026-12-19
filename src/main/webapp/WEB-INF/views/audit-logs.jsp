@@ -91,14 +91,14 @@
                                                 </div>
                                             </td>
                                             <td><c:out value="${r.actionLabel}"/>
-                                                <c:if test="${not empty r.details}"><div class="small muted"><c:out value="${r.details}"/></div></c:if></td>
+                                                <c:if test="${not empty r.details}"><div class="small muted"><c:out value="${cms:phrases(r.details)}"/></div></c:if></td>
                                             <td><c:out value="${r.moduleLabel}"/></td>
                                             <td style="white-space:nowrap;">
                                                 <c:if test="${not empty r.recordType}"><c:out value="${r.recordType}"/> #<c:out value="${r.recordId}"/></c:if>
                                                 <c:if test="${not empty r.projectCode}"><div class="small muted">Project <c:out value="${r.projectCode}"/></div></c:if>
                                             </td>
-                                            <td><div class="audit-value"><c:out value="${empty r.previousValue ? '—' : r.previousValue}"/></div></td>
-                                            <td><div class="audit-value"><c:out value="${empty r.newValue ? '—' : r.newValue}"/></div></td>
+                                            <td><div class="audit-value"><c:out value="${empty r.previousValue ? '—' : cms:label(r.previousValue)}"/></div></td>
+                                            <td><div class="audit-value"><c:out value="${empty r.newValue ? '—' : cms:label(r.newValue)}"/></div></td>
                                             <td><div class="audit-value"><c:out value="${empty r.reason ? '—' : r.reason}"/></div></td>
                                             <td><span class="badge ${r.result == 'SUCCESS' ? 'badge-success' : 'badge-failed'}"><c:out value="${r.result == 'SUCCESS' ? 'Success' : 'Failed'}"/></span></td>
                                         </tr>
@@ -111,24 +111,7 @@
                 </div>
                 <div class="table-meta">
                     <span>Showing ${fromRow}–${toRow} of ${total} records</span>
-                    <c:if test="${pages > 1}">
-                        <nav class="pagination" aria-label="Audit log pages">
-                            <c:choose>
-                                <c:when test="${page > 1}"><a href="${pageContext.request.contextPath}/audit-logs?page=${page - 1}${fn:escapeXml(query)}">Previous</a></c:when>
-                                <c:otherwise><span class="disabled">Previous</span></c:otherwise>
-                            </c:choose>
-                            <c:forEach var="n" items="${pageNumbers}">
-                                <c:choose>
-                                    <c:when test="${n == page}"><span class="current" aria-current="page">${n}</span></c:when>
-                                    <c:otherwise><a href="${pageContext.request.contextPath}/audit-logs?page=${n}${fn:escapeXml(query)}">${n}</a></c:otherwise>
-                                </c:choose>
-                            </c:forEach>
-                            <c:choose>
-                                <c:when test="${page < pages}"><a href="${pageContext.request.contextPath}/audit-logs?page=${page + 1}${fn:escapeXml(query)}">Next</a></c:when>
-                                <c:otherwise><span class="disabled">Next</span></c:otherwise>
-                            </c:choose>
-                        </nav>
-                    </c:if>
+                    <ui:pager page="${page}" pages="${pages}" base="${pageContext.request.contextPath}/audit-logs" query="${query}" label="Audit log pages"/>
                 </div>
             </div>
         </main>

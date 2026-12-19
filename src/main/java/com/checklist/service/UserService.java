@@ -59,6 +59,8 @@ public class UserService {
      * Editable: phone, department, designation, company (clients) and Employee ID (employees only).
      * Account status is changed only through activate/deactivate.
      */
+    public static final String MSG_EMP_ID_LOCKED = "Employee ID can't be changed. It is given once and stays with the person.";
+
     public Result update(User actor, long id, Map<String, String> p) {
         Optional<User> existingOpt = userDao.findById(id);
         if (existingOpt.isEmpty()) return Result.fail("User not found.");
@@ -79,35 +81,23 @@ public class UserService {
             companyName = ex.getCompanyName(); // not editable for internal roles
         }
 
-        if (ex.getRole() == Role.EMPLOYEE) {
-            if (employeeId == null) return Result.fail("Employee ID is required for employees.");
-            employeeId = employeeId.toUpperCase();
-            if (!employeeId.matches("^EMP\\d{3,}$")) return Result.fail("Employee ID must look like EMP001 (EMP followed by at least 3 digits).");
-        } else {
-            employeeId = ex.getEmployeeId(); // other roles never get one; keep stored value untouched
+        // Employee ID is locked, like name, email and role: it is given once (EMP001, EMP002...) and never changed or reused.
+        if (employeeId != null && !employeeId.equalsIgnoreCase(String.valueOf(ex.getEmployeeId()))) {
+            return Result.fail(MSG_EMP_ID_LOCKED);
         }
+        employeeId = ex.getEmployeeId();
 
         Map<String, String[]> diffs = new LinkedHashMap<>();
         diff(diffs, "Phone", ex.getPhone(), phone);
         diff(diffs, "Department", ex.getDepartment(), department);
         diff(diffs, "Designation", ex.getDesignation(), designation);
         diff(diffs, "Company", ex.getCompanyName(), companyName);
-        boolean idChanged = !Objects.equals(blankToNull(ex.getEmployeeId()), employeeId);
-        if (diffs.isEmpty() && !idChanged) return Result.ok(MSG_NO_CHANGES, id);
+        if (diffs.isEmpty()) return Result.ok(MSG_NO_CHANGES, id);
 
-        if (idChanged && userDao.employeeIdTaken(employeeId, id)) return Result.fail(MSG_DUP_EMP_ID);
         try {
             userDao.updateEditableFields(id, phone, department, designation, companyName, employeeId);
         } catch (UserDao.DuplicateEmployeeIdException e) {
             return Result.fail(MSG_DUP_EMP_ID);
-        }
-        if (idChanged) {
-            if (ex.getEmployeeId() != null) userDao.retireEmployeeId(ex.getEmployeeId());
-            userDao.registerEmployeeId(employeeId, id);
-            audit.entry(actor, "EMPLOYEE_ID_CHANGED", AuditService.M_EMPLOYEES).record("USER", id)
-                    .change(ex.getEmployeeId(), employeeId).details("Employee ID changed for " + ex.getFullName()).write();
-            logDao.log(actor.getId(), "EMPLOYEE_ID_CHANGED", "USER", id,
-                    "Changed Employee ID of " + ex.getFullName() + " from " + ex.getEmployeeId() + " to " + employeeId);
         }
         if (!diffs.isEmpty()) {
             StringBuilder prev = new StringBuilder(), next = new StringBuilder();
@@ -125,27 +115,9 @@ public class UserService {
         return Result.ok(MSG_SAVED, id);
     }
 
-    private static final Set<String> MEANINGLESS = Set.of("test", "testing", "ok", "okay", "hi", "hello", "na", "n/a",
-            "none", "nil", "abc", "xyz", "asdf", "qwerty", "reason", "no reason", "deactivate", "deactivated", "done", "yes", "no", "nothing");
-
-    /** Returns an error message, or null when the reason is acceptable. */
+    /** Returns an error message, or null when the reason is acceptable (shared junk-text check). */
     public static String validateReason(String raw) {
-        String r = raw == null ? "" : raw.trim().replaceAll("\\s+", " ");
-        if (r.isEmpty()) return "Please enter a reason for deactivation.";
-        if (MEANINGLESS.contains(r.toLowerCase().replaceAll("[^a-z/ ]", "").trim()))
-            return "Please enter a meaningful reason for deactivation.";
-        if (r.length() < 15) return "The reason must be at least 15 characters long.";
-        String[] words = r.split(" ");
-        int realWords = 0;
-        Set<String> distinct = new HashSet<>();
-        for (String w : words) {
-            String letters = w.replaceAll("[^\\p{L}]", "").toLowerCase();
-            if (letters.length() >= 2 && !letters.matches("(.)\\1+")) { realWords++; distinct.add(letters); }
-        }
-        if (realWords < 2 || distinct.size() < 2) return "Please enter a meaningful reason for deactivation (at least two real words).";
-        long uniqueChars = r.toLowerCase().chars().filter(Character::isLetter).distinct().count();
-        if (uniqueChars < 5) return "Please enter a meaningful reason for deactivation.";
-        return null;
+        return com.checklist.util.TextCheck.check(raw, "reason for deactivation");
     }
 
     public Result deactivate(User actor, long id, String reason) {

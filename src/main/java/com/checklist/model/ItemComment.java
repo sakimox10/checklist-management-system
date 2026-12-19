@@ -28,5 +28,5 @@ public class ItemComment {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime v) { this.createdAt = v; }
     public String getCreatedAtText() { return fmt(createdAt); }
-    static String fmt(LocalDateTime t) { return t == null ? "" : t.format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")); }
+    static String fmt(LocalDateTime t) { return com.checklist.util.Dates.when(t); }
 }

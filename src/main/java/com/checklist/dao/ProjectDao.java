@@ -46,6 +46,7 @@ public class ProjectDao {
         p.setArchivedAt(aa == null ? null : aa.toLocalDateTime());
         try { long ab = rs.getLong("archived_by"); p.setArchivedBy(rs.wasNull() ? null : ab); } catch (SQLException ignored) { p.setArchivedBy(null); }
         try { p.setArchivedByName(rs.getString("archived_by_name")); } catch (SQLException ignored) { p.setArchivedByName(null); }
+        try { p.setArchiveReason(rs.getString("archive_reason")); p.setArchiveComment(rs.getString("archive_comment")); } catch (SQLException ignored) { }
         long cb = rs.getLong("created_by");
         p.setCreatedBy(rs.wasNull() ? null : cb);
         Timestamp c = rs.getTimestamp("created_at");
@@ -130,19 +131,26 @@ public class ProjectDao {
     }
 
     public void setArchived(long id, boolean archived, ProjectStatus previousStatus, Long archivedBy) {
-        String sql = "UPDATE projects SET is_archived=?, previous_status=?, archived_at=?, archived_by=? WHERE id=?";
+        setArchived(id, archived, previousStatus, archivedBy, null, null);
+    }
+
+    /** Archive (with reason and optional comment) or restore (clears them; the audit log keeps the history). */
+    public void setArchived(long id, boolean archived, ProjectStatus previousStatus, Long archivedBy, String reason, String comment) {
+        String sql = "UPDATE projects SET is_archived=?, previous_status=?, archived_at=IF(?, NOW(), NULL), archived_by=?, archive_reason=?, archive_comment=? WHERE id=?";
         try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setBoolean(1, archived);
             if (archived) {
                 ps.setString(2, previousStatus == null ? null : previousStatus.name());
-                ps.setTimestamp(3, Timestamp.valueOf(java.time.LocalDateTime.now()));
+                ps.setBoolean(3, true); // database clock, same as every other time column
                 if (archivedBy == null) ps.setNull(4, Types.BIGINT); else ps.setLong(4, archivedBy);
             } else {
                 ps.setNull(2, Types.VARCHAR);
-                ps.setNull(3, Types.TIMESTAMP);
+                ps.setBoolean(3, false);
                 ps.setNull(4, Types.BIGINT);
             }
-            ps.setLong(5, id);
+            if (archived && reason != null) ps.setString(5, reason); else ps.setNull(5, Types.VARCHAR);
+            if (archived && comment != null) ps.setString(6, comment); else ps.setNull(6, Types.VARCHAR);
+            ps.setLong(7, id);
             ps.executeUpdate();
         } catch (SQLException e) {
             throw new RuntimeException("Failed to archive project", e);

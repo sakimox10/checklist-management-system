@@ -80,6 +80,7 @@
                                                 <th>Previous Status</th>
                                                 <th>Archived Date/Time</th>
                                                 <th>Archived By</th>
+                                                <th>Reason</th>
                                                 <th>Actions</th>
                                             </tr>
                                         </c:when>
@@ -117,8 +118,9 @@
                                                             <c:otherwise><span class="badge badge-${fn:toLowerCase(p.status.name())}"><c:out value="${p.status.label}"/></span> <span class="muted small">(current)</span></c:otherwise>
                                                         </c:choose>
                                                     </td>
-                                                    <td><c:out value="${p.archivedAt}"/></td>
+                                                    <td><c:out value="${cms:when(p.archivedAt)}"/></td>
                                                     <td><c:out value="${empty p.archivedByName ? '-' : p.archivedByName}"/></td>
+                                                    <td class="archive-reason-cell"><c:out value="${empty p.archiveReason ? '-' : p.archiveReasonText}"/></td>
                                                     <td>
                                                         <div class="action-menu" data-action-menu>
                                                             <button type="button" class="kebab-btn" aria-haspopup="true" aria-expanded="false" aria-label="Actions for <c:out value='${p.projectName}'/>" data-action-menu-toggle>
@@ -144,8 +146,8 @@
                                                     <td><c:out value="${p.department}"/></td>
                                                     <td><span class="badge badge-${fn:toLowerCase(p.priority.name())}"><c:out value="${p.priority.label}"/></span></td>
                                                     <td><span class="badge badge-${fn:toLowerCase(p.status.name())}"><c:out value="${p.status.label}"/></span></td>
-                                                    <td><c:out value="${p.deadline}"/></td>
-                                                    <td><c:out value="${p.updatedAt}"/></td>
+                                                    <td><c:out value="${cms:when(p.deadline)}"/></td>
+                                                    <td><c:out value="${cms:when(p.updatedAt)}"/></td>
                                                     <td>
                                                         <div class="action-menu" data-action-menu>
                                                             <button type="button" class="kebab-btn" aria-haspopup="true" aria-expanded="false" aria-label="Actions for <c:out value='${p.projectName}'/>" data-action-menu-toggle>

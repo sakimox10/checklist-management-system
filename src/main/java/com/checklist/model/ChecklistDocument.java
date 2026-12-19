@@ -57,7 +57,7 @@ public class ChecklistDocument {
     public DocumentVersion getLatest() { return latest; }
     public void setLatest(DocumentVersion v) { this.latest = v; }
     public String getUpdatedAtText() { return fmt(updatedAt); }
-    static String fmt(LocalDateTime t) { return t == null ? "" : t.format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")); }
+    static String fmt(LocalDateTime t) { return com.checklist.util.Dates.when(t); }
 
     public String getClientDecision() { return clientDecision; }
     public void setClientDecision(String v) { this.clientDecision = v; }

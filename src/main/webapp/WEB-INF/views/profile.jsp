@@ -40,7 +40,7 @@
                     <div class="detail-item"><div class="detail-label">Designation</div><div class="detail-value"><c:out value="${profileUser.designation}"/></div></div>
                     <div class="detail-item"><div class="detail-label">Company / client</div><div class="detail-value"><c:out value="${empty profileUser.companyName ? '—' : profileUser.companyName}"/></div></div>
                     <div class="detail-item"><div class="detail-label">Phone</div><div class="detail-value"><c:out value="${empty profileUser.phone ? '—' : profileUser.phone}"/></div></div>
-                    <div class="detail-item"><div class="detail-label">Member since</div><div class="detail-value"><c:out value="${profileUser.createdAt}"/></div></div>
+                    <div class="detail-item"><div class="detail-label">Member since</div><div class="detail-value"><c:out value="${cms:when(profileUser.createdAt)}"/></div></div>
                 </div>
             </div>
             <div class="alert alert-info" style="max-width:900px;">

@@ -81,7 +81,7 @@ admin.post("/admin/templates/%s/items" % tid, {"sectionId": s2, "title": "IQ pro
 admin.post("/admin/templates/%s/items" % tid, {"sectionId": s2, "title": "Retired step", "priority": "LOW"})
 check("four steps added", sql("select count(*) from checklist_template_items where template_id=%s" % tid) == "4")
 retired = sql("select id from checklist_template_items where title='Retired step'")
-admin.post("/admin/templates/%s/items/%s/deactivate" % (tid, retired))
+admin.post("/admin/templates/%s/items/%s/deactivate" % (tid, retired), {"reason": "This step is no longer used by the team."})
 check("step deactivated", sql("select is_active from checklist_template_items where id=%s" % retired) == "0")
 risk = sql("select id from checklist_template_items where title='Risk assessment'")
 admin.post("/admin/templates/%s/items/%s/move-up" % (tid, risk))
@@ -178,6 +178,12 @@ check("employee sees reviewer comment", "Add the signed approval page to the pla
 check("employee does not see internal audit trail", "Audit trail" not in body)
 st, h, body = emp.get("/employee/home")
 check("item shows under Changes Requested", "Changes Requested (1)" in body, re.findall(r"Changes Requested \(\d+\)", body))
+st, loc, body = emp.post("/checklist/items/%s/submit" % plan, {})
+check("v4: resubmit without a new upload refused", sql("select status from project_checklist_items where id=%s" % plan) == "CHANGES_REQUESTED"
+      and "Upload a new version before resubmitting." in body, flash(body))
+from http_client import upload as _upload
+emp.get("/checklist/items/" + plan)
+_upload(emp, "/checklist/items/%s/documents" % plan, "plan-signed.pdf", b"%PDF-1.4\n%%EOF\n", {"title": "Signed plan"})
 emp.post("/checklist/items/%s/submit" % plan, {})
 mgr.post("/checklist/items/%s/review" % plan, {"decision": "APPROVED", "comment": "Looks good."})
 check("approved after resubmission", sql("select status from project_checklist_items where id=%s" % plan) == "APPROVED")
@@ -229,7 +235,7 @@ check("open redirect through returnTo refused", loc is not None and "evil.exampl
 # archived project is read-only
 sql("update project_checklist_items set status='OPEN', assigned_to=NULL, allocation_mode=NULL where id=%s" % iq)
 mgr.get("/manager/projects/1")
-mgr.post("/manager/projects/1/archive", {})
+mgr.post("/manager/projects/1/archive", {"archiveReason": "COMPLETED"})
 st, loc, body = emp.post("/checklist/items/%s/claim" % iq, {})
 check("archived project: claims refused", sql("select coalesce(assigned_to,'none') from project_checklist_items where id=%s" % iq) == "none", flash(body))
 st, h, body = emp.get("/employee/projects/1")

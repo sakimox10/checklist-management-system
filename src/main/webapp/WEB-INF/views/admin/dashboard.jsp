@@ -116,7 +116,7 @@
                                                 <td>
                                                     <span class="badge ${u.active ? 'badge-active' : 'badge-inactive'}">${u.active ? 'Active' : 'Inactive'}</span>
                                                 </td>
-                                                <td><c:out value="${u.createdAt}"/></td>
+                                                <td><c:out value="${cms:when(u.createdAt)}"/></td>
                                             </tr>
                                         </c:forEach>
                                         </tbody>
@@ -200,9 +200,9 @@
                                     <li class="activity-item">
                                         <div class="activity-dot"></div>
                                         <div>
-                                            <p class="activity-title"><c:out value="${a.description}"/></p>
+                                            <p class="activity-title"><c:out value="${cms:phrases(a.description)}"/></p>
                                             <div class="activity-meta">
-                                                <c:out value="${empty a.actorName ? 'System' : a.actorName}"/> &middot; <c:out value="${a.createdAt}"/>
+                                                <c:out value="${empty a.actorName ? 'System' : a.actorName}"/> &middot; <c:out value="${cms:when(a.createdAt)}"/>
                                             </div>
                                         </div>
                                     </li>

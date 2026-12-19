@@ -52,6 +52,7 @@ PASS changes requested
 PASS employee sees reviewer comment
 PASS employee does not see internal audit trail
 PASS item shows under Changes Requested
+PASS v4: resubmit without a new upload refused
 PASS approved after resubmission
 PASS two review records kept
 PASS manager marks completed
@@ -80,4 +81,4 @@ PASS page renders: /admin/templates
 PASS page renders: /manager/projects/1
 PASS page renders: /checklist/items/4
 
-81 of 81 checks passed
+82 of 82 checks passed

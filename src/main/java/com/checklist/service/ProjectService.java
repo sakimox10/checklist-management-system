@@ -66,12 +66,12 @@ public class ProjectService {
                     .change(d[0], d[1]).details("Updated project " + proj.getProjectCode()).write();
         }
         if (!prevStatus.equals(proj.getStatus().name())) {
-            logDao.log(actor.getId(), "PROJECT_STATUS_CHANGED", "PROJECT", id, "Status changed from " + prevStatus.replace('_',' ') + " to " + proj.getStatus().getLabel());
+            logDao.log(actor.getId(), "PROJECT_STATUS_CHANGED", "PROJECT", id, "Status changed from " + from.getLabel() + " to " + proj.getStatus().getLabel());
             audit.entry(actor, "PROJECT_STATUS_CHANGED", AuditService.M_PROJECTS).record("PROJECT", id).project(id)
                     .change(prevStatus, proj.getStatus().name()).write();
         }
         if (!prevPriority.equals(proj.getPriority().name())) {
-            logDao.log(actor.getId(), "PROJECT_PRIORITY_CHANGED", "PROJECT", id, "Priority changed from " + prevPriority + " to " + proj.getPriority().getLabel());
+            logDao.log(actor.getId(), "PROJECT_PRIORITY_CHANGED", "PROJECT", id, "Priority changed from " + com.checklist.model.ProjectPriority.valueOf(prevPriority).getLabel() + " to " + proj.getPriority().getLabel());
         }
         return Result.ok(MSG_SAVED, id);
     }
@@ -99,16 +99,30 @@ public class ProjectService {
         return "A project can't go from " + from.getLabel() + " to " + to.getLabel() + ". From " + from.getLabel() + " it can move to: " + allowed + ".";
     }
 
-    public Result archive(User actor, long id) {
+    public static final String MSG_ARCHIVE_REASON = "Choose a reason for archiving this project.";
+
+    /** Archiving needs a reason from the list; "Other" also needs a real comment (junk-text check). */
+    public Result archive(User actor, long id, String reasonCode, String comment) {
         Optional<Project> existing = projectDao.findById(id);
         if (existing.isEmpty()) return Result.fail("Project not found.");
         Project proj = existing.get();
         if (!canManage(actor, proj)) return Result.fail("You are not authorised to archive this project.");
         if (proj.isArchived()) return Result.fail("Project is already archived.");
-        projectDao.setArchived(id, true, proj.getStatus(), actor.getId());
-        logDao.log(actor.getId(), "PROJECT_ARCHIVED", "PROJECT", id, "Archived project " + proj.getProjectCode() + " (previous status: " + proj.getStatus().getLabel() + ")");
+        com.checklist.model.ArchiveReason reason = com.checklist.model.ArchiveReason.parse(reasonCode);
+        if (reason == null) return Result.fail(MSG_ARCHIVE_REASON);
+        String note = ValidationUtil.trim(comment);
+        if (reason == com.checklist.model.ArchiveReason.OTHER) {
+            String junk = com.checklist.util.TextCheck.check(note, "comment");
+            if (junk != null) return Result.fail(junk);
+            note = note.replaceAll("\\s+", " ");
+        } else {
+            note = null; // only "Other" carries a comment
+        }
+        String reasonText = reason.getLabel() + (note == null ? "" : ": " + note);
+        projectDao.setArchived(id, true, proj.getStatus(), actor.getId(), reason.name(), note);
+        logDao.log(actor.getId(), "PROJECT_ARCHIVED", "PROJECT", id, "Archived project " + proj.getProjectCode() + " (previous status: " + proj.getStatus().getLabel() + "). Reason: " + reasonText);
         audit.entry(actor, "PROJECT_ARCHIVED", AuditService.M_PROJECTS).record("PROJECT", id).project(id)
-                .change("Active (" + proj.getStatus().getLabel() + ")", "Archived").write();
+                .change("Active (" + proj.getStatus().getLabel() + ")", "Archived").reason(reasonText).write();
         return Result.ok("Project archived.", id);
     }
 

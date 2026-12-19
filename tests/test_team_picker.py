@@ -99,7 +99,7 @@ check("admin can add several to any project", members(3) == "4,5", members(3))
 
 # ---------- archived project ----------
 mgr.get("/manager/projects/2")
-mgr.post("/manager/projects/2/archive", {})
+mgr.post("/manager/projects/2/archive", {"archiveReason": "COMPLETED"})
 check("project 2 archived", sql("select is_archived from projects where id=2") == "1")
 st, h, body = mgr.get("/manager/projects/2")
 check("archived project has no Add to team", "data-team-picker-open" not in body)

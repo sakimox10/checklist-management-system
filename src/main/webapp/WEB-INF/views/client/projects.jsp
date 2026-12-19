@@ -57,7 +57,7 @@
                                         <td><c:out value="${p.projectCategory}"/></td>
                                         <td><span class="badge badge-${fn:toLowerCase(p.status.name())}"><c:out value="${p.status.label}"/></span></td>
                                         <td><span class="badge badge-${fn:toLowerCase(p.priority.name())}"><c:out value="${p.priority.label}"/></span></td>
-                                        <td><c:out value="${p.deadline}"/></td>
+                                        <td><c:out value="${cms:when(p.deadline)}"/></td>
                                         <td><a class="btn btn-ghost btn-sm" href="${pageContext.request.contextPath}/client/projects/${p.id}">View</a></td>
                                     </tr>
                                 </c:forEach>

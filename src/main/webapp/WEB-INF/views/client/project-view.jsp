@@ -41,9 +41,9 @@
                             <div class="detail-item full"><div class="detail-label">Description</div><div class="detail-value"><c:out value="${project.description}"/></div></div>
                             <div class="detail-item"><div class="detail-label">Category</div><div class="detail-value"><c:out value="${project.projectCategory}"/></div></div>
                             <div class="detail-item"><div class="detail-label">Priority</div><div class="detail-value"><span class="badge badge-${fn:toLowerCase(project.priority.name())}"><c:out value="${project.priority.label}"/></span></div></div>
-                            <div class="detail-item"><div class="detail-label">Start date</div><div class="detail-value"><c:out value="${project.startDate}"/></div></div>
-                            <div class="detail-item"><div class="detail-label">Expected completion</div><div class="detail-value"><c:out value="${project.expectedCompletionDate}"/></div></div>
-                            <div class="detail-item"><div class="detail-label">Deadline</div><div class="detail-value"><c:out value="${project.deadline}"/></div></div>
+                            <div class="detail-item"><div class="detail-label">Start date</div><div class="detail-value"><c:out value="${cms:when(project.startDate)}"/></div></div>
+                            <div class="detail-item"><div class="detail-label">Expected completion</div><div class="detail-value"><c:out value="${cms:when(project.expectedCompletionDate)}"/></div></div>
+                            <div class="detail-item"><div class="detail-label">Deadline</div><div class="detail-value"><c:out value="${cms:when(project.deadline)}"/></div></div>
                             <div class="detail-item"><div class="detail-label">Company</div><div class="detail-value"><c:out value="${project.clientName}"/></div></div>
                         </div>
                     </div>
@@ -81,10 +81,15 @@
                     <c:when test="${empty clientItems}"><div class="empty-state"><p>No checklist items are shared for this project yet.</p></div></c:when>
                     <c:otherwise>
                         <div class="table-wrap"><table>
-                            <thead><tr><th>Section</th><th>Item</th><th>Status</th><th>Due</th></tr></thead>
+                            <thead><tr><th>Item</th><th>Status</th><th>Due</th></tr></thead>
                             <tbody>
+                            <c:set var="prevSection" value="${null}"/>
                             <c:forEach var="it" items="${clientItems}">
-                                <tr><td><c:out value="${it.section}"/></td><td><c:out value="${it.title}"/></td>
+                                <c:if test="${it.section != prevSection}">
+                                    <tr class="group-row" data-group-head><th colspan="3" scope="colgroup"><c:out value="${it.section}"/></th></tr>
+                                    <c:set var="prevSection" value="${it.section}"/>
+                                </c:if>
+                                <tr><td><c:out value="${it.title}"/></td>
                                     <td><span class="badge st-${it.statusCss}"><c:out value="${it.status.label}"/></span></td>
                                     <td><c:out value="${it.dueDateText}"/></td></tr>
                             </c:forEach>
@@ -154,7 +159,7 @@
         <form method="post" action="#" style="margin-top:14px;">
             <input type="hidden" name="_csrf" value="${csrfToken}">
             <input type="hidden" name="decision" value="CHANGES_REQUESTED">
-            <textarea class="form-control" name="comment" maxlength="2000" required aria-label="What should change"></textarea>
+            <textarea class="form-control" name="comment" maxlength="2000" required aria-label="What should change" data-junk-check="comment" placeholder="Say what should change (at least 15 characters, 3 or more words)."></textarea>
             <div class="field-error"></div>
             <div class="modal-actions">
                 <button type="button" class="btn btn-secondary" data-changes-close>Cancel</button>

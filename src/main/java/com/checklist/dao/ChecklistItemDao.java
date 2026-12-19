@@ -54,6 +54,7 @@ public class ChecklistItemDao {
         i.setReviewedAt(getTime(rs, "reviewed_at"));
         i.setNaReason(rs.getString("na_reason"));
         i.setClientVisible(rs.getBoolean("client_visible"));
+        i.setNeedsNewVersion(rs.getBoolean("needs_new_version"));
         i.setSortOrder(rs.getInt("sort_order"));
         i.setCreatedBy(getLong(rs, "created_by"));
         i.setCreatedByName(rs.getString("creator_name"));
@@ -276,6 +277,11 @@ public class ChecklistItemDao {
         p.addAll(Arrays.asList(extraParams));
         p.add(itemId); p.add(from);
         return JdbcHelper.update(sql.toString(), p.toArray()) == 1;
+    }
+
+    /** Set when changes are requested; cleared by any new upload on the item. Submit is refused while it is set. */
+    public void setNeedsNewVersion(long itemId, boolean needs) {
+        JdbcHelper.update("UPDATE project_checklist_items SET needs_new_version=? WHERE id=?", needs, itemId);
     }
 
     public void addReview(long itemId, long reviewerId, String decision, String comment) {

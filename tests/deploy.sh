@@ -9,6 +9,7 @@ cp "$HERE/target/checklist-management-system.war" $T/webapps/
 export DB_URL=${DB_URL:-'jdbc:mysql://localhost:3306/checklist_mgmt?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'}
 export DB_USERNAME=app DB_PASSWORD=apppass UPLOAD_DIR=/tmp/cms-uploads
 export SMTP_HOST=${SMTP_HOST:-} SMTP_PORT=${SMTP_PORT:-} SMTP_FROM=${SMTP_FROM:-} SMTP_STARTTLS=${SMTP_STARTTLS:-} SMTP_AUTH=${SMTP_AUTH:-} APP_BASE_URL=${APP_BASE_URL:-}
+export CATALINA_OPTS="-Duser.timezone=${TEST_TZ:-Asia/Kolkata}"  # like the user's Mac: Java and MySQL both on India time
 $T/bin/startup.sh >/dev/null
 for i in $(seq 1 30); do sleep 1; c=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/checklist-management-system/login || true); [ "$c" = 200 ] && break; done
 echo "login page: $c"

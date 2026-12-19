@@ -29,5 +29,5 @@ public class ItemReview {
     public void setReviewedAt(LocalDateTime v) { this.reviewedAt = v; }
     public String getReviewedAtText() { return fmt(reviewedAt); }
     public String getDecisionLabel() { return "APPROVED".equals(decision) ? "Approved" : "Changes requested"; }
-    static String fmt(LocalDateTime t) { return t == null ? "" : t.format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")); }
+    static String fmt(LocalDateTime t) { return com.checklist.util.Dates.when(t); }
 }

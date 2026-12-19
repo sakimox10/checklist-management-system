@@ -1,0 +1,87 @@
+PASS column exists: projects.archive_reason
+PASS column exists: projects.archive_comment
+PASS column exists: checklist_templates.deactivation_reason
+PASS column exists: checklist_template_items.deactivation_reason
+PASS column exists: project_checklist_items.needs_new_version
+PASS sandbox MySQL runs on India time like the user's Mac
+PASS project 1 can change status for the time test
+PASS 1: activity time shows local time now
+PASS 1: activity time is not 5h30 ahead
+PASS 1: audit log time shows local time now
+PASS 3: new activity line uses labels
+PASS 3: old activity line written with codes is shown with labels
+PASS 3: audit previous/new values shown as labels
+PASS 3: names typed in capitals are left alone
+PASS 2: no raw timestamps or ISO dates shown on 17 pages
+PASS 2: project dates read like '31 Dec 2026'
+PASS 4: 19 pages of test rows
+PASS 4: page 1 has First and Previous greyed out
+PASS 4: page 1 shows 1 … last
+PASS 4: Next and Last links
+PASS 4: Go to page box
+PASS 4: page 13 shows 1 … 11 12 13 14 15 … 19
+PASS 4: First link goes to page 1
+PASS 4: a page past the end shows the last page
+PASS 4: last page greys out Next and Last
+PASS 5: edit page shows Employee ID as locked text
+PASS 5: server refuses an Employee ID change
+PASS 5: EMP777 never registered
+PASS 6: every Users menu has View only
+PASS 6: View page has Edit and Deactivate at the top right
+PASS 6: View page includes the deactivation reason popup
+PASS 9: deactivation refuses 'dfknfdkgflkgmas;kftorwtj'
+PASS 9: deactivation refuses 'alr thanks'
+PASS 9: deactivation refuses 'aaaaa bbbbbb ccccc dddd'
+PASS 9: deactivation refuses 'test test test test test'
+PASS 9: deactivation refuses 'bcdfg hjklm npqrs tvwxz'
+PASS 9: a real reason with an abbreviation (GST) is accepted
+PASS 9: app.js check runs
+PASS 9: page and server give the same answer and message for every sample
+PASS 7: template page opens a reason popup to deactivate
+PASS 7: step Deactivate opens the same popup
+PASS 7: popup reason box has the junk check
+PASS 7: no reason: template stays active
+PASS 7: junk reason refused
+PASS 7: junk step reason refused
+PASS 7: step deactivated with reason saved
+PASS 7: step reason in audit log
+PASS 7: template deactivated with reason saved
+PASS 7: template reason in audit log
+PASS 7: template page shows the reason, when and who
+PASS 7: template page shows the step reason
+PASS 7: activating clears the reason (audit keeps it)
+PASS 8: Archive button opens the reason popup
+PASS 8: reason list as agreed
+PASS 8: no reason: not archived
+PASS 8: unknown reason refused
+PASS 8: Other with blank comment refused
+PASS 8: Other with junk comment refused
+PASS 8: Other with a real comment archives
+PASS 8: reason and comment saved
+PASS 8: reason in audit log
+PASS 8: Archived Projects shows the reason
+PASS 8: project page shows the reason
+PASS 8: restore clears the reason
+PASS 8: a listed reason needs no comment (comment ignored)
+PASS 8: employee still cannot archive
+PASS 10: first submit works
+PASS 9: manager Request changes refuses 'alr thanks'
+PASS 9: manager Request changes refuses keyboard mash
+PASS 9: review comment box has the junk check only for Request changes
+PASS 10: changes requested sets the upload-first flag
+PASS 10: resubmit without a new upload refused
+PASS 10: still refused after Start work
+PASS 10: item page says upload first and Submit is disabled
+PASS 10: new version uploaded clears the flag
+PASS 10: resubmit works after the new upload
+PASS 9: client Request changes box has the junk check
+PASS 9: client Request changes refuses 'alr thanks'
+PASS 10: client change request also sets the upload-first flag
+PASS 10: migration runs again without errors
+PASS 10: migration flags items sent back before v4
+PASS 11: employee project list shows each section once as a heading
+PASS 11: items sit under their heading (2 Governance rows, no repeated label)
+PASS 11: manager checklist tab too
+PASS 11: client checklist shows sections as headings, no Section column
+
+85 of 85 checks passed

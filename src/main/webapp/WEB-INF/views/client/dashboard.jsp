@@ -76,8 +76,8 @@
                                         <td class="nowrap"><c:choose><c:when test="${progressMap[p.id] == null}"><span class="muted small">No checklist yet</span></c:when>
                                             <c:otherwise><div class="progress-bar" style="width:110px;display:inline-block;vertical-align:middle;"><span style="width:${progressMap[p.id]}%"></span></div> ${progressMap[p.id]}%</c:otherwise></c:choose></td>
                                         <td><span class="badge badge-${fn:toLowerCase(p.priority.name())}"><c:out value="${p.priority.label}"/></span></td>
-                                        <td><c:out value="${p.deadline}"/></td>
-                                        <td><c:out value="${p.updatedAt}"/></td>
+                                        <td><c:out value="${cms:when(p.deadline)}"/></td>
+                                        <td><c:out value="${cms:when(p.updatedAt)}"/></td>
                                         <td><a class="btn btn-ghost btn-sm" href="${pageContext.request.contextPath}/client/projects/${p.id}">View</a></td>
                                     </tr>
                                 </c:forEach>

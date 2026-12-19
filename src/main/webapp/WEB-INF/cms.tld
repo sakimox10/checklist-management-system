@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<taglib xmlns="https://jakarta.ee/xml/ns/jakartaee"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-jsptaglibrary_3_0.xsd"
+        version="3.0">
+    <description>Small helpers shared by every page.</description>
+    <tlib-version>1.0</tlib-version>
+    <short-name>cms</short-name>
+    <uri>/WEB-INF/cms.tld</uri>
+    <function>
+        <description>Readable date or time, like "19 Dec, 4:50 PM" or "19 Dec 2026".</description>
+        <name>when</name>
+        <function-class>com.checklist.util.Dates</function-class>
+        <function-signature>java.lang.String show(java.lang.Object)</function-signature>
+    </function>
+    <function>
+        <description>Display label for a status code, like "In Progress" for IN_PROGRESS.</description>
+        <name>label</name>
+        <function-class>com.checklist.util.Labels</function-class>
+        <function-signature>java.lang.String status(java.lang.Object)</function-signature>
+    </function>
+    <function>
+        <description>Free text with status codes after "from", "to" or "status" shown as labels.</description>
+        <name>phrases</name>
+        <function-class>com.checklist.util.Labels</function-class>
+        <function-signature>java.lang.String phrases(java.lang.String)</function-signature>
+    </function>
+</taglib>

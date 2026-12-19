@@ -25,6 +25,8 @@ public class Project {
     private boolean archived;
     private ProjectStatus previousStatus;
     private LocalDateTime archivedAt;
+    private String archiveReason;
+    private String archiveComment;
     private Long archivedBy;
     private String archivedByName;
     private Long createdBy;
@@ -71,6 +73,17 @@ public class Project {
     public void setArchived(boolean archived) { this.archived = archived; }
     public ProjectStatus getPreviousStatus() { return previousStatus; }
     public void setPreviousStatus(ProjectStatus previousStatus) { this.previousStatus = previousStatus; }
+    public String getArchiveReason() { return archiveReason; }
+    public void setArchiveReason(String v) { this.archiveReason = v; }
+    public String getArchiveComment() { return archiveComment; }
+    public void setArchiveComment(String v) { this.archiveComment = v; }
+    /** e.g. "Contract ended" or "Other: client moved the work in-house". */
+    public String getArchiveReasonText() {
+        if (archiveReason == null) return "";
+        ArchiveReason r = ArchiveReason.parse(archiveReason);
+        String label = r == null ? archiveReason : r.getLabel();
+        return (archiveComment == null || archiveComment.isBlank()) ? label : label + ": " + archiveComment;
+    }
     public LocalDateTime getArchivedAt() { return archivedAt; }
     public void setArchivedAt(LocalDateTime archivedAt) { this.archivedAt = archivedAt; }
     public Long getArchivedBy() { return archivedBy; }

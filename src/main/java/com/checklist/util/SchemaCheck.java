@@ -24,7 +24,10 @@ public final class SchemaCheck {
             "client_document_feedback"};
     private static final String[][] COLUMNS = {
             {"users", "employee_id"}, {"users", "company_name"}, {"projects", "client_user_id"}, {"projects", "is_archived"},
-            {"projects", "previous_status"}, {"projects", "archived_at"}, {"projects", "archived_by"}};
+            {"projects", "previous_status"}, {"projects", "archived_at"}, {"projects", "archived_by"},
+            // v4 (migration_v4_fixes.sql)
+            {"projects", "archive_reason"}, {"projects", "archive_comment"}, {"checklist_templates", "deactivation_reason"},
+            {"checklist_template_items", "deactivation_reason"}, {"project_checklist_items", "needs_new_version"}};
 
     public static final class Status {
         public final boolean ok;

@@ -14,7 +14,7 @@
             <c:when test="${!schemaStatus.dbReachable}">
                 <h2 style="margin:0 0 10px; color:var(--navy);">The app can't reach the database</h2>
                 <p><c:out value="${schemaStatus.dbProblem}"/></p>
-                <p class="muted">Check <code>src/main/resources/db.properties</code> (the zip ships with the placeholder password <code>YOUR_MYSQL_PASSWORD</code>; put your own back), make sure MySQL is running, then rebuild with <code>./run.sh</code>.</p>
+                <p class="muted">Check <code>src/main/resources/db.properties</code> (it is not in the zip or in git: on a new computer copy <code>db.properties.example</code> to <code>db.properties</code> and put your MySQL password in it), make sure MySQL is running, then rebuild with <code>./run.sh</code>.</p>
             </c:when>
             <c:otherwise>
                 <h2 style="margin:0 0 10px; color:var(--navy);">Database upgrade needed</h2>
@@ -22,8 +22,9 @@
                 <ul class="small"><c:forEach var="m" items="${schemaStatus.missing}"><li><c:out value="${m}"/></li></c:forEach></ul>
                 <p>Back up first (see CHANGES.md), then run from the project folder:</p>
                 <pre style="white-space:pre-wrap; background:var(--lavender-pale); padding:10px; border-radius:8px;">mysql -u root -p &lt; database/migration_v2_checklist_platform.sql
-mysql -u root -p &lt; database/migration_v3_workflow_updates.sql</pre>
-                <p class="muted small">Both are safe to run again. If you already ran v2, running it again changes nothing.</p>
+mysql -u root -p &lt; database/migration_v3_workflow_updates.sql
+mysql -u root -p &lt; database/migration_v4_fixes.sql</pre>
+                <p class="muted small">All of them are safe to run again. One you already ran changes nothing the second time.</p>
                 <p class="muted">No restart is needed: reload this page a few seconds after the migration finishes. Do not run schema.sql on an existing database.</p>
             </c:otherwise>
         </c:choose>

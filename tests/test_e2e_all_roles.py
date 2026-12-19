@@ -103,6 +103,9 @@ check("employee sees it under Changes Requested", "Changes Requested (1)" in bod
 st, h, body = ravi.get("/checklist/items/" + util)
 check("employee reads the reviewer comment", "Please add the room temperature readings." in t(body))
 ravi.post("/checklist/items/%s/start" % util, {})
+from http_client import upload as _upload  # v4: a new upload is needed before resubmitting
+ravi.get("/checklist/items/" + util)
+_upload(ravi, "/checklist/items/%s/documents" % util, "readings.pdf", b"%PDF-1.4\n%%EOF\n", {"title": "Temperature readings"})
 ravi.post("/checklist/items/%s/submit" % util, {"note": "Readings added: 21-23 C."})
 mgr.get("/checklist/items/" + util)
 mgr.post("/checklist/items/%s/review" % util, {"decision": "APPROVED", "comment": "Thanks."})

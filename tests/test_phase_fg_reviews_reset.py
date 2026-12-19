@@ -66,7 +66,7 @@ check("approved item leaves the queue", "Risk assessment signed" not in body)
 st, h, body = cli.get("/client/dashboard")
 check("client dashboard shows checklist progress (1 of 2 = 50%)", "Checklist progress" in body and "50%" in body, re.findall(r"\d+%", body))
 admin.get("/manager/projects")
-admin.post("/manager/projects/4/archive", {})
+admin.post("/manager/projects/4/archive", {"archiveReason": "COMPLETED"})
 st, h, body = admin.get("/manager/projects?archived=archived")
 check("archived projects page lists archived project with required columns", st == 200 and "Previous Status" in body and "Archived By" in body
       and sql("select project_code from projects where id=4") in body, st)

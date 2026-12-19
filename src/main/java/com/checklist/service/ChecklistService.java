@@ -308,6 +308,8 @@ public class ChecklistService {
         return Result.ok("Marked as in progress.", itemId);
     }
 
+    public static final String MSG_UPLOAD_FIRST = "Upload a new version before resubmitting.";
+
     public Result submit(User actor, long itemId, String note) {
         ChecklistItem i = dao.findById(itemId);
         Result g = guardHolder(actor, i); if (g != null) return g;
@@ -315,6 +317,7 @@ public class ChecklistService {
         if (!s.isWorkable()) return Result.fail("This item can't be submitted from " + s.getLabel() + ".");
         if (i.isEvidenceRequired() && i.getDocumentCount() == 0)
             return Result.fail("This item needs evidence. Upload at least one document before submitting.");
+        if (i.isNeedsNewVersion()) return Result.fail(MSG_UPLOAD_FIRST);
         if (!dao.transition(itemId, s, ChecklistStatus.SUBMITTED, actor.getId(), "submitted_at=NOW()")) return Result.fail(MSG_CONFLICT);
         if (!ValidationUtil.isBlank(note)) dao.addComment(itemId, actor.getId(), note.trim());
         logDao.log(actor.getId(), "CHECKLIST_ITEM_SUBMITTED", "PROJECT", i.getProjectId(), actor.getFullName() + " submitted \"" + i.getTitle() + "\" for review");
@@ -368,13 +371,14 @@ public class ChecklistService {
         if ("APPROVED".equals(decision)) { to = ChecklistStatus.APPROVED; action = "CHECKLIST_ITEM_APPROVED"; }
         else if ("CHANGES_REQUESTED".equals(decision)) {
             to = ChecklistStatus.CHANGES_REQUESTED; action = "CHECKLIST_CHANGES_REQUESTED";
-            if (ValidationUtil.isBlank(comment) || comment.length() < 10)
-                return Result.fail("Explain what needs to change (at least 10 characters).");
+            String junk = com.checklist.util.TextCheck.check(comment, "comment");
+            if (junk != null) return Result.fail(junk);
         } else return Result.fail("Choose Approve or Request changes.");
         if (comment != null && comment.length() > 4000) return Result.fail("Review comments must be 4000 characters or fewer.");
         ChecklistStatus from = i.getStatus();
         if (!dao.transition(itemId, from, to, null, "reviewed_by=?, reviewed_at=NOW()", actor.getId())) return Result.fail(MSG_CONFLICT);
         dao.addReview(itemId, actor.getId(), decision, ValidationUtil.isBlank(comment) ? null : comment);
+        if (to == ChecklistStatus.CHANGES_REQUESTED) dao.setNeedsNewVersion(itemId, true);
         logDao.log(actor.getId(), action, "PROJECT", p.getId(),
                 (to == ChecklistStatus.APPROVED ? "Approved \"" : "Requested changes on \"") + i.getTitle() + "\"");
         audit.entry(actor, action, AuditService.M_REVIEW).record("CHECKLIST_ITEM", itemId).project(p.getId())

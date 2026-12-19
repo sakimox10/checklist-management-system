@@ -18,7 +18,7 @@
                     <span>${mode == 'edit' ? 'Edit User' : 'Add User'}</span>
                 </div>
                 <h1>${mode == 'edit' ? 'Edit User' : 'Add New User'}</h1>
-                <p>${mode == 'edit' ? 'Name, email and role are locked. You can update the contact and organisation details here.' : 'Create a new application user and assign their role.'}</p>
+                <p>${mode == 'edit' ? 'Name, email, role and Employee ID are locked. You can update the contact and organisation details here.' : 'Create a new application user and assign their role.'}</p>
             </div>
             <div class="topbar-right">
                 <a class="btn btn-secondary" href="${pageContext.request.contextPath}/admin/users">Back to users</a>
@@ -75,10 +75,9 @@
                                 <c:choose>
                                     <c:when test="${mode == 'edit' && form.role == 'EMPLOYEE'}">
                                         <div class="form-group">
-                                            <label class="form-label" for="employeeId">Employee ID <span class="req">*</span></label>
-                                            <input class="form-control" type="text" id="employeeId" name="employeeId" value="<c:out value='${form.employeeId}'/>" required data-required placeholder="e.g. EMP004" maxlength="20" style="text-transform:uppercase;">
-                                            <div class="field-error"></div>
-                                            <div class="form-hint">Format EMP followed by at least 3 digits. IDs already used by anyone, now or in the past, cannot be reused.</div>
+                                            <label class="form-label">Employee ID <span class="muted">(locked)</span></label>
+                                            <div class="readonly-value" data-locked="employeeId"><c:out value="${form.employeeId}"/></div>
+                                            <div class="form-hint">Given automatically and never changed or reused.</div>
                                         </div>
                                     </c:when>
                                     <c:when test="${mode != 'edit'}">

@@ -94,7 +94,7 @@ mysql -u root -p checklist_mgmt < database/sample_checklist_template.sql    # op
 Windows (Command Prompt, from the project folder): same commands with `database\...` paths.
 
 ## 2. Configure DB connection
-Edit `src/main/resources/db.properties`:
+Copy `src/main/resources/db.properties.example` to `src/main/resources/db.properties` (it is kept out of git and out of the zips) and edit it:
 ```properties
 db.url=jdbc:mysql://localhost:3306/checklist_mgmt?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&useUnicode=true&characterEncoding=UTF-8
 db.username=root

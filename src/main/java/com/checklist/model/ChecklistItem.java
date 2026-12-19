@@ -137,9 +137,14 @@ public class ChecklistItem {
     public String getAssignedAtText() { return fmt(assignedAt); }
     public String getCreatedAtText() { return fmt(createdAt); }
     public String getUpdatedAtText() { return fmt(updatedAt); }
-    public String getDueDateText() { return dueDate == null ? "" : dueDate.format(DateTimeFormatter.ofPattern("dd MMM yyyy")); }
+    public String getDueDateText() { return com.checklist.util.Dates.day(dueDate); }
     public boolean isOverdue() { return dueDate != null && status != null && !status.isClosed() && dueDate.isBefore(LocalDate.now()); }
     public boolean isDueSoon() { return dueDate != null && status != null && !status.isClosed() && !isOverdue() && !dueDate.isAfter(LocalDate.now().plusDays(7)); }
     public String getStatusCss() { return status == null ? "" : status.name().toLowerCase().replace('_', '-'); }
-    static String fmt(LocalDateTime t) { return t == null ? "" : t.format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")); }
+    static String fmt(LocalDateTime t) { return com.checklist.util.Dates.when(t); }
+
+    private boolean needsNewVersion;
+    /** True after "Request changes" until a new document or version is uploaded on this item. */
+    public boolean isNeedsNewVersion() { return needsNewVersion; }
+    public void setNeedsNewVersion(boolean v) { this.needsNewVersion = v; }
 }

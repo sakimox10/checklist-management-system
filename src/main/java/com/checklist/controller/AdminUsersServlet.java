@@ -75,7 +75,7 @@ public class AdminUsersServlet extends HttpServlet {
                 if (current == null) { resp.sendError(404); return; }
                 Map<String, String> form = formFor(current);
                 // keep what the admin typed in the editable fields
-                for (String k : List.of("phone", "department", "designation", "companyName", "employeeId")) {
+                for (String k : List.of("phone", "department", "designation", "companyName")) {
                     if (p.get(k) != null) form.put(k, p.get(k));
                 }
                 req.setAttribute("activeNav", "users");

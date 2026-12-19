@@ -66,7 +66,7 @@ public class AdminTemplatesServlet extends HttpServlet {
         Matcher mm;
         if ("/edit".equals(rest)) r = service.update(actor, tid, params(req));
         else if ("/activate".equals(rest)) r = service.setActive(actor, tid, true);
-        else if ("/deactivate".equals(rest)) r = service.setActive(actor, tid, false);
+        else if ("/deactivate".equals(rest)) r = service.setActive(actor, tid, false, req.getParameter("reason"));
         else if ("/sections".equals(rest)) r = service.addSection(actor, tid, req.getParameter("name"));
         else if ((mm = Pattern.compile("^/sections/(\\d+)/rename$").matcher(rest)).matches())
             r = service.renameSection(actor, tid, Long.parseLong(mm.group(1)), req.getParameter("name"));
@@ -76,7 +76,7 @@ public class AdminTemplatesServlet extends HttpServlet {
         else if ((mm = Pattern.compile("^/items/(\\d+)/edit$").matcher(rest)).matches())
             r = service.saveItem(actor, tid, Long.parseLong(mm.group(1)), params(req));
         else if ((mm = Pattern.compile("^/items/(\\d+)/(activate|deactivate)$").matcher(rest)).matches())
-            r = service.setItemActive(actor, tid, Long.parseLong(mm.group(1)), "activate".equals(mm.group(2)));
+            r = service.setItemActive(actor, tid, Long.parseLong(mm.group(1)), "activate".equals(mm.group(2)), req.getParameter("reason"));
         else if ((mm = Pattern.compile("^/items/(\\d+)/move-(up|down)$").matcher(rest)).matches())
             r = service.move(actor, tid, "item", Long.parseLong(mm.group(1)), "up".equals(mm.group(2)) ? -1 : 1);
         else { resp.sendError(404); return; }

@@ -1,0 +1,30 @@
+<%-- Archive a project: a reason is required. "Other" needs a comment that passes the junk-text check. --%>
+<div class="modal-overlay" id="archiveModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="archiveModalTitle">
+        <h3 id="archiveModalTitle">Archive this project?</h3>
+        <div class="alert alert-warning" style="margin:12px 0 16px;">
+            <span>It will be hidden from the default project list. All records are kept and you can restore it later.</span>
+        </div>
+        <form id="archiveForm" method="post" action="${pageContext.request.contextPath}/manager/projects/${project.id}/archive" novalidate data-archive-form>
+            <input type="hidden" name="_csrf" value="${csrfToken}">
+            <div class="form-group">
+                <label class="form-label" for="archiveReason">Reason <span class="req">*</span></label>
+                <select class="form-select" id="archiveReason" name="archiveReason" required>
+                    <option value="">Choose a reason</option>
+                    <c:forEach var="ar" items="${archiveReasons}"><option value="${ar.name()}"><c:out value="${ar.label}"/></option></c:forEach>
+                </select>
+                <div class="field-error" id="archiveReasonError"></div>
+            </div>
+            <div class="form-group" data-archive-other hidden>
+                <label class="form-label" for="archiveComment">Tell us more <span class="req">*</span></label>
+                <textarea class="form-control" id="archiveComment" name="archiveComment" rows="3" maxlength="1000" data-junk-check="comment"
+                          placeholder="Why is this project being archived? (at least 15 characters, 3 or more words)"></textarea>
+                <div class="field-error" data-junk-error></div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-archive-close>Cancel</button>
+                <button type="submit" class="btn btn-danger">Archive project</button>
+            </div>
+        </form>
+    </div>
+</div>

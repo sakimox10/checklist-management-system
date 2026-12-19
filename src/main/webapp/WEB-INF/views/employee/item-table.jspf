@@ -1,4 +1,5 @@
 <%-- Expects page variables: rows (list of ChecklistItem), emptyText, showClaim (boolean), showProject (boolean).
+     One project's list (showProject false) shows each section once, as a heading row above its items.
      Optional request attribute uploadableIds (set of item ids): those rows get an Upload button that opens #uploadModal. --%>
 <c:choose>
     <c:when test="${empty rows}"><div class="empty-state"><p><c:out value="${emptyText}"/></p></div></c:when>
@@ -6,11 +7,16 @@
         <div class="table-wrap"><table>
             <thead><tr><th>Item</th><c:if test="${showProject}"><th>Project</th></c:if><th>Status</th><th>Priority</th><th>Due</th><c:if test="${showClaim}"><th></th></c:if></tr></thead>
             <tbody>
+            <c:set var="prevSection" value="${null}"/>
             <c:forEach var="it" items="${rows}">
-                <tr data-lt-name="${fn:escapeXml(it.title)}" data-lt-date="${it.createdAt}" data-lt-status="${it.status.name()}" data-lt-project="${it.projectId}"
+                <c:if test="${!showProject && it.section != prevSection}">
+                    <tr class="group-row" data-lt-skip data-group-head><th colspan="${showClaim ? 5 : 4}" scope="colgroup"><c:out value="${it.section}"/></th></tr>
+                    <c:set var="prevSection" value="${it.section}"/>
+                </c:if>
+                <tr <c:if test="${!showProject}">data-lt-group="${fn:escapeXml(it.section)}" </c:if>data-lt-name="${fn:escapeXml(it.title)}" data-lt-date="${it.createdAt}" data-lt-status="${it.status.name()}" data-lt-project="${it.projectId}"
                     data-lt-priority="${it.priority.name()}" data-lt-due="${it.overdue ? 'overdue' : (it.dueSoon ? 'week' : (empty it.dueDate ? 'none' : 'later'))}"
                     data-lt-mine="${it.isAssignee(sessionScope.authUser.id) ? 'yes' : 'no'}">
-                    <td><div class="small muted"><c:out value="${it.section}"/></div><a href="${pageContext.request.contextPath}/checklist/items/${it.id}"><c:out value="${it.title}"/></a>
+                    <td><c:if test="${showProject}"><div class="small muted"><c:out value="${it.section}"/></div></c:if><a href="${pageContext.request.contextPath}/checklist/items/${it.id}"><c:out value="${it.title}"/></a>
                         <c:if test="${it.evidenceRequired}"><span class="small muted"> &middot; evidence required</span></c:if></td>
                     <c:if test="${showProject}"><td><a href="${pageContext.request.contextPath}/employee/projects/${it.projectId}"><c:out value="${it.projectCode}"/></a><div class="small muted"><c:out value="${it.projectName}"/></div></td></c:if>
                     <td><span class="badge st-${it.statusCss}"><c:out value="${it.status.label}"/></span>

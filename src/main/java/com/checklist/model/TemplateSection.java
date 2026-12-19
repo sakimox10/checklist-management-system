@@ -22,5 +22,5 @@ public class TemplateSection {
     public java.util.List<TemplateItem> getItems() { return items; }
     public void setItems(java.util.List<TemplateItem> v) { this.items = v; }
 
-    static String fmt(LocalDateTime t) { return t == null ? "" : t.format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm")); }
+    static String fmt(LocalDateTime t) { return com.checklist.util.Dates.when(t); }
 }

@@ -89,7 +89,7 @@
                                                 </td>
                                                 <td><c:out value="${p.clientName}"/></td>
                                                 <td><span class="badge badge-${fn:toLowerCase(p.status.name())}"><c:out value="${p.status.label}"/></span></td>
-                                                <td><c:out value="${p.deadline}"/></td>
+                                                <td><c:out value="${cms:when(p.deadline)}"/></td>
                                             </tr>
                                         </c:forEach>
                                         </tbody>
@@ -145,7 +145,7 @@
                                             <tr>
                                                 <td><a class="table-link" href="${pageContext.request.contextPath}/manager/projects/${p.id}"><c:out value="${p.projectName}"/></a></td>
                                                 <td><span class="badge badge-${fn:toLowerCase(p.status.name())}"><c:out value="${p.status.label}"/></span></td>
-                                                <td><c:out value="${p.deadline}"/></td>
+                                                <td><c:out value="${cms:when(p.deadline)}"/></td>
                                             </tr>
                                         </c:forEach>
                                         </tbody>
@@ -177,8 +177,8 @@
                                         <li class="activity-item">
                                             <div class="activity-dot"></div>
                                             <div>
-                                                <p class="activity-title"><c:out value="${a.description}"/></p>
-                                                <div class="activity-meta"><c:out value="${empty a.actorName ? 'System' : a.actorName}"/> &middot; <c:out value="${a.createdAt}"/></div>
+                                                <p class="activity-title"><c:out value="${cms:phrases(a.description)}"/></p>
+                                                <div class="activity-meta"><c:out value="${empty a.actorName ? 'System' : a.actorName}"/> &middot; <c:out value="${cms:when(a.createdAt)}"/></div>
                                             </div>
                                         </li>
                                     </c:forEach>

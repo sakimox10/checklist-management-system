@@ -142,6 +142,7 @@ public class DocumentService {
         long docId;
         try { docId = dao.create(itemId, p.getId(), title, visible, actor.getId(), s.version); }
         catch (RuntimeException e) { deleteQuietly(s.path); throw e; }
+        items.setNeedsNewVersion(itemId, false);
         audit.entry(actor, "DOCUMENT_UPLOADED", AuditService.M_DOCUMENTS).record("DOCUMENT", docId).project(p.getId())
                 .change(null, title + " v1 (" + s.version.getOriginalName() + ", " + s.version.getSizeText() + ")")
                 .details("Item: " + i.getTitle() + "; SHA-256 " + s.version.getSha256()).write();
@@ -161,6 +162,7 @@ public class DocumentService {
         int no;
         try { no = dao.addVersion(documentId, actor.getId(), s.version); }
         catch (RuntimeException e) { deleteQuietly(s.path); throw e; }
+        items.setNeedsNewVersion(i.getId(), false);
         audit.entry(actor, "DOCUMENT_VERSION_UPLOADED", AuditService.M_DOCUMENTS).record("DOCUMENT", documentId).project(p.getId())
                 .change("v" + d.getCurrentVersion(), "v" + no + " (" + s.version.getOriginalName() + ", " + s.version.getSizeText() + ")")
                 .details("Item: " + i.getTitle() + "; SHA-256 " + s.version.getSha256()).write();
@@ -193,13 +195,16 @@ public class DocumentService {
         if (!dao.clientViewed(documentId, d.getCurrentVersion(), client.getId()))
             return Result.fail("Please open the document before you accept it or ask for changes.");
         comment = ValidationUtil.trim(comment);
-        if ("CHANGES_REQUESTED".equals(decision) && (ValidationUtil.isBlank(comment) || comment.length() < 10))
-            return Result.fail("Please say what needs to change (at least 10 characters).");
+        if ("CHANGES_REQUESTED".equals(decision)) {
+            String junk = com.checklist.util.TextCheck.check(comment, "comment");
+            if (junk != null) return Result.fail(junk);
+        }
         if (comment != null && comment.length() > 2000) return Result.fail("Please keep your comment to 2000 characters or fewer.");
         if (ValidationUtil.isBlank(comment)) comment = null;
         if (!dao.addClientFeedback(documentId, d.getCurrentVersion(), client.getId(), decision, comment))
             return Result.fail("You have already answered on this version. A new version will come back to you.");
         boolean ok = "ACCEPTED".equals(decision);
+        if (!ok) items.setNeedsNewVersion(d.getItemId(), true); // the next submit needs a new version too
         String what = d.getTitle() + " v" + d.getCurrentVersion();
         new com.checklist.dao.ActivityLogDao().log(client.getId(), ok ? "CLIENT_DOCUMENT_ACCEPTED" : "CLIENT_CHANGES_REQUESTED", "PROJECT", p.getId(),
                 (ok ? "Client accepted \"" : "Client asked for changes on \"") + what + "\"");
