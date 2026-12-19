@@ -336,9 +336,10 @@ public class UserDao {
         if ("active".equalsIgnoreCase(status)) { sql.append(" AND is_active = 1"); }
         else if ("inactive".equalsIgnoreCase(status)) { sql.append(" AND is_active = 0"); }
 
-        if ("name".equals(sort)) sql.append(" ORDER BY full_name ASC");
-        else if ("oldest".equals(sort)) sql.append(" ORDER BY created_at ASC");
-        else sql.append(" ORDER BY created_at DESC");
+        if ("name".equals(sort) || "name_asc".equals(sort)) sql.append(" ORDER BY full_name ASC, id ASC");
+        else if ("name_desc".equals(sort)) sql.append(" ORDER BY full_name DESC, id DESC");
+        else if ("oldest".equals(sort)) sql.append(" ORDER BY created_at ASC, id ASC");
+        else sql.append(" ORDER BY created_at DESC, id DESC");
 
         List<User> out = new ArrayList<>();
         try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql.toString())) {

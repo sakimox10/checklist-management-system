@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <!DOCTYPE html>
@@ -35,13 +36,14 @@
             </details>
             <div class="card">
                 <div class="card-header"><div><h3>All templates</h3></div><div class="muted small">${fn:length(templates)} template(s)</div></div>
-                <div class="filter-bar">
-                    <form method="get" action="${ctx}/admin/templates"><div class="filter-grid">
-                        <div class="filter-group"><label for="q">Search</label><input class="form-control" id="q" name="q" value="<c:out value='${q}'/>" placeholder="Name or category"></div>
-                        <div class="filter-group"><label for="status">Status</label><select class="form-select" id="status" name="status">
-                            <option value="">All</option><option value="active" ${statusFilter == 'active' ? 'selected' : ''}>Active</option><option value="inactive" ${statusFilter == 'inactive' ? 'selected' : ''}>Inactive</option></select></div>
-                        <div class="filter-group" style="align-self:end;"><button class="btn btn-secondary" type="submit">Filter</button></div>
-                    </div></form>
+                <div class="lt-bar">
+                    <ui:listtools action="${ctx}/admin/templates" q="${q}" sort="${sort}" placeholder="Search name or category">
+                        <jsp:attribute name="filters">
+                            <ui:filter name="status" label="Status" value="${statusFilter}">
+                                <option value="active">Active</option><option value="inactive">Inactive</option>
+                            </ui:filter>
+                        </jsp:attribute>
+                    </ui:listtools>
                 </div>
                 <c:choose>
                     <c:when test="${empty templates}"><div class="empty-state"><h4>No templates found</h4><p>Create a template to give managers a ready-made checklist.</p></div></c:when>
@@ -66,6 +68,6 @@
         </main>
     </div>
 </div>
-<script src="${ctx}/assets/js/app.js"></script>
+<script src="${ctx}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

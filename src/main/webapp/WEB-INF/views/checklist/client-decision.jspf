@@ -1,0 +1,9 @@
+<%-- The client's latest answer on this item's shared documents. Expects: it (ChecklistItem). --%>
+<c:choose>
+    <c:when test="${empty it.clientDecision}"><span class="small muted">&mdash;</span></c:when>
+    <c:when test="${it.clientDecisionStale}"><span class="badge badge-client-wait">New version sent</span>
+        <div class="small muted">waiting for the client</div></c:when>
+    <c:when test="${it.clientDecision == 'ACCEPTED'}"><span class="badge badge-client-ok">Client accepted</span></c:when>
+    <c:otherwise><span class="badge badge-client-changes">Client requested changes</span>
+        <c:if test="${not empty it.clientComment}"><div class="client-note">&ldquo;<c:out value="${it.clientComment}"/>&rdquo;</div></c:if></c:otherwise>
+</c:choose>

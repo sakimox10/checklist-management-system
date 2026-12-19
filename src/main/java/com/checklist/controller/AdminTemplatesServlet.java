@@ -31,7 +31,9 @@ public class AdminTemplatesServlet extends HttpServlet {
             String status = req.getParameter("status");
             req.setAttribute("q", q);
             req.setAttribute("statusFilter", status);
-            req.setAttribute("templates", service.getDao().findAll(q, status));
+            String sort = ValidationUtil.trim(req.getParameter("sort"));
+            req.setAttribute("sort", sort);
+            req.setAttribute("templates", service.getDao().findAll(q, status, sort));
             req.getRequestDispatcher("/WEB-INF/views/admin/templates.jsp").forward(req, resp);
             return;
         }

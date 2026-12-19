@@ -45,6 +45,15 @@ public class AuditLogsServlet extends HttpServlet {
         f.action = ValidationUtil.trim(req.getParameter("action"));
         f.from = parseDate(req.getParameter("from"));
         f.to = parseDate(req.getParameter("to"));
+        // "When" dropdown in the filter popup: today / last 7, 30 or 90 days
+        String range = ValidationUtil.trim(req.getParameter("range"));
+        if (range != null && range.matches("^(today|7d|30d|90d)$")) {
+            LocalDate today = LocalDate.now();
+            f.from = switch (range) { case "today" -> today; case "7d" -> today.minusDays(6); case "30d" -> today.minusDays(29); default -> today.minusDays(89); };
+            f.to = null;
+        } else range = null;
+        f.sort = ValidationUtil.trim(req.getParameter("sort"));
+        if (f.sort != null && !f.sort.matches("^(newest|oldest|name_asc|name_desc)$")) f.sort = null;
         String dateError = null;
         if (f.from != null && f.to != null && f.to.isBefore(f.from)) {
             dateError = "The 'to' date is before the 'from' date, so the date filter was ignored.";
@@ -84,7 +93,9 @@ public class AuditLogsServlet extends HttpServlet {
         req.setAttribute("actionFilter", f.action);
         req.setAttribute("fromFilter", f.from == null ? "" : f.from.toString());
         req.setAttribute("toFilter", f.to == null ? "" : f.to.toString());
-        req.setAttribute("query", query(f));
+        req.setAttribute("query", query(f, range));
+        req.setAttribute("rangeFilter", range);
+        req.setAttribute("sort", f.sort);
         req.setAttribute("scoped", f.scopeManagerId != null);
         if (dateError != null) req.setAttribute("infoMessage", dateError);
         req.getRequestDispatcher("/WEB-INF/views/audit-logs.jsp").forward(req, resp);
@@ -95,11 +106,13 @@ public class AuditLogsServlet extends HttpServlet {
     }
 
     /** Filter part of the URL, reused by the pagination links. */
-    private static String query(AuditLogDao.Filter f) {
+    private static String query(AuditLogDao.Filter f, String range) {
         StringBuilder b = new StringBuilder();
         add(b, "q", f.q); add(b, "module", f.module); add(b, "actor", f.actorId == null ? null : f.actorId.toString());
         add(b, "role", f.role); add(b, "action", f.action);
-        add(b, "from", f.from == null ? null : f.from.toString()); add(b, "to", f.to == null ? null : f.to.toString());
+        if (range != null) add(b, "range", range);
+        else { add(b, "from", f.from == null ? null : f.from.toString()); add(b, "to", f.to == null ? null : f.to.toString()); }
+        add(b, "sort", f.sort);
         return b.toString();
     }
 

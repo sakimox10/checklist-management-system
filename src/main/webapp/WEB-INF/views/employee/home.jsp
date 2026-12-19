@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <!DOCTYPE html>
@@ -30,7 +31,25 @@
                 <div class="stat-card"><div class="stat-top"><span class="stat-label">Available</span></div><div class="stat-value">${fn:length(available)}</div><div class="stat-note">open items you can pick up</div></div>
             </div>
 
-            <div class="detail-card" data-tabs data-initial-tab="work">
+            <c:set var="skipProjectRows" value="${true}"/>
+            <div class="detail-card" data-tabs data-initial-tab="work" id="myWork">
+                <div class="lt-bar">
+                    <ui:listtools target="#myWork" placeholder="Search my work" nameLabel="Title">
+                        <jsp:attribute name="filters">
+                            <ui:filter name="status" label="Status">
+                                <option value="ASSIGNED">Assigned</option><option value="IN_PROGRESS">In Progress</option><option value="CHANGES_REQUESTED">Changes Requested</option>
+                                <option value="SUBMITTED">Submitted</option><option value="UNDER_REVIEW">Under Review</option><option value="APPROVED">Approved</option>
+                                <option value="COMPLETED">Completed</option><option value="OPEN">Open</option>
+                            </ui:filter>
+                            <ui:filter name="project" label="Project">
+                                <c:forEach var="mp" items="${myProjects}"><option value="${mp.project.id}"><c:out value="${mp.project.projectCode}"/> &middot; <c:out value="${mp.project.projectName}"/></option></c:forEach>
+                            </ui:filter>
+                            <ui:filter name="due" label="Due">
+                                <option value="overdue">Overdue</option><option value="week">Next 7 days</option><option value="later">Later</option><option value="none">No due date</option>
+                            </ui:filter>
+                        </jsp:attribute>
+                    </ui:listtools>
+                </div>
                 <div class="tabs">
                     <button type="button" class="tab-btn active" data-tab="work">My Assigned Work (${fn:length(working)})</button>
                     <button type="button" class="tab-btn" data-tab="available">Available (${fn:length(available)})</button>
@@ -73,6 +92,6 @@
         </main>
     </div>
 </div>
-<script src="${ctx}/assets/js/app.js"></script>
+<script src="${ctx}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

@@ -52,6 +52,19 @@ public class ProjectMemberDao {
                 "(SELECT user_id FROM project_members WHERE project_id = ?) ORDER BY u.full_name", projectId);
     }
 
+    /** Every active employee, for the "Add to team" popup (people already on the team are shown but locked). */
+    public List<User> activeEmployees() {
+        List<User> out = new ArrayList<>();
+        try (Connection c = DbUtil.getConnection();
+             PreparedStatement ps = c.prepareStatement("SELECT u.* FROM users u WHERE u.role='EMPLOYEE' AND u.is_active=1 ORDER BY u.full_name");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) { User u = userDao.mapRow(rs); u.setPasswordHash(null); out.add(u); }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to list employees", e);
+        }
+        return out;
+    }
+
     /** Checklist items the user still holds on this project (not approved, completed or not applicable). */
     public int openItemsHeld(long projectId, long userId) {
         String sql = "SELECT COUNT(*) FROM project_checklist_items WHERE project_id=? AND assigned_to=? " +

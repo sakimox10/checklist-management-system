@@ -44,7 +44,7 @@ public class ChecklistService {
         if (p == null) return false;
         if (u.getRole() == Role.EMPLOYEE) {
             // members see their project's checklist; a former assignee still sees work they did
-            return projects.canView(u, p) || u.getId().equals(i.getAssignedTo());
+            return projects.canView(u, p) || i.isAssignee(u.getId());
         }
         return projects.canView(u, p);
     }
@@ -79,6 +79,39 @@ public class ChecklistService {
         audit.entry(actor, "CHECKLIST_TEMPLATE_APPLIED", AuditService.M_CHECKLIST).record("PROJECT", projectId).project(projectId)
                 .change(null, t.getName() + " (" + n + " items)").write();
         return Result.ok(n + " checklist items were added from \"" + t.getName() + "\".", projectId);
+    }
+
+    /**
+     * Applies several templates in one go with one due date. Everything is checked first, so either all
+     * chosen templates are added or none is.
+     */
+    public Result applyTemplates(User actor, long projectId, java.util.List<Long> templateIds, String dueDate) {
+        if (templateIds == null || templateIds.isEmpty()) return Result.fail("Choose at least one template.");
+        if (templateIds.size() == 1) return applyTemplate(actor, projectId, templateIds.get(0), dueDate);
+        Project p = project(projectId);
+        Result g = guardManage(actor, p); if (g != null) return g;
+        LocalDate due = ValidationUtil.parseDate(dueDate);
+        if (!ValidationUtil.isBlank(dueDate) && due == null) return Result.fail("Enter a valid due date.");
+        java.util.List<ChecklistTemplate> chosen = new java.util.ArrayList<>();
+        for (Long tid : new java.util.LinkedHashSet<>(templateIds)) {
+            ChecklistTemplate t = tid == null ? null : templateDao.findFull(tid, false);
+            if (t == null || !t.isActive()) return Result.fail("One of the chosen templates is not available any more.");
+            if (dao.templateApplied(projectId, tid)) return Result.fail("\"" + t.getName() + "\" has already been applied to this project.");
+            chosen.add(t);
+        }
+        int total = 0;
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (ChecklistTemplate t : chosen) {
+            int n = dao.applyTemplate(projectId, t, due, actor.getId());
+            if (n == 0) continue;
+            total += n;
+            names.add(t.getName());
+            logDao.log(actor.getId(), "CHECKLIST_TEMPLATE_APPLIED", "PROJECT", projectId, "Applied checklist template \"" + t.getName() + "\" (" + n + " items)");
+            audit.entry(actor, "CHECKLIST_TEMPLATE_APPLIED", AuditService.M_CHECKLIST).record("PROJECT", projectId).project(projectId)
+                    .change(null, t.getName() + " (" + n + " items)").write();
+        }
+        if (total == 0) return Result.fail("The chosen templates have no active steps yet.");
+        return Result.ok(total + " checklist items were added from " + names.size() + " templates.", projectId);
     }
 
     public Result addItem(User actor, long projectId, Map<String, String> f) {
@@ -152,42 +185,69 @@ public class ChecklistService {
 
     // ---------- allocation ----------
 
+    /** Single-person form, kept for older screens and links. */
     public Result assign(User actor, long itemId, Long userId) {
+        if (userId == null) return Result.fail("Choose an employee.");
+        return assign(actor, itemId, java.util.List.of(userId));
+    }
+
+    /**
+     * Sets everyone who works on the item. Several employees can share one item; any of them can upload,
+     * start and submit it. An empty list returns the item to Open (only before it is submitted).
+     */
+    public Result assign(User actor, long itemId, java.util.List<Long> userIds) {
         ChecklistItem i = dao.findById(itemId);
         if (i == null) return Result.fail("Checklist item not found.");
         Project p = project(i.getProjectId());
         Result g = guardManage(actor, p); if (g != null) return g;
-        if (userId == null) return Result.fail("Choose an employee.");
-        Optional<User> uo = userDao.findById(userId);
-        if (uo.isEmpty() || uo.get().getRole() != Role.EMPLOYEE) return Result.fail("Items can only be assigned to employees.");
-        User emp = uo.get();
-        if (!emp.isActive()) return Result.fail("This employee's account is inactive.");
-        if (!projects.getMemberDao().isMember(p.getId(), userId)) return Result.fail(emp.getFullName() + " is not on this project's team. Add them on the Team tab first.");
         ChecklistStatus s = i.getStatus();
         if (s.isInReview()) return Result.fail("This item is waiting for review and can't be reassigned now.");
         if (s.isClosed()) return Result.fail("Closed items can't be assigned.");
-        if (userId.equals(i.getAssignedTo())) return Result.ok(emp.getFullName() + " already holds this item.", itemId);
-        boolean reassign = i.getAssignedTo() != null;
-        ChecklistStatus next = s == ChecklistStatus.OPEN ? ChecklistStatus.ASSIGNED : s;
-        if (!dao.assign(itemId, userId, actor.getId(), i.getAssignedTo(), s, next)) return Result.fail(MSG_CONFLICT);
-        String who = emp.getFullName() + (emp.getEmployeeId() != null ? " (" + emp.getEmployeeId() + ")" : "");
-        logDao.log(actor.getId(), reassign ? "CHECKLIST_ITEM_REASSIGNED" : "CHECKLIST_ITEM_ASSIGNED", "PROJECT", p.getId(),
-                (reassign ? "Reassigned \"" : "Assigned \"") + i.getTitle() + "\" to " + emp.getFullName());
-        audit.entry(actor, reassign ? "CHECKLIST_ITEM_REASSIGNED" : "CHECKLIST_ITEM_ASSIGNED", AuditService.M_CHECKLIST)
-                .record("CHECKLIST_ITEM", itemId).project(p.getId()).change(reassign ? i.getAssignedToName() : null, who).write();
-        return Result.ok("Assigned to " + emp.getFullName() + ".", itemId);
+        java.util.LinkedHashSet<Long> wanted = new java.util.LinkedHashSet<>();
+        if (userIds != null) for (Long id : userIds) if (id != null) wanted.add(id);
+        if (wanted.size() > 50) return Result.fail("Choose 50 people or fewer.");
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (Long uid : wanted) {
+            Optional<User> uo = userDao.findById(uid);
+            if (uo.isEmpty() || uo.get().getRole() != Role.EMPLOYEE) return Result.fail("Items can only be assigned to employees.");
+            User emp = uo.get();
+            boolean already = i.isAssignee(uid);
+            if (!emp.isActive() && !already) return Result.fail(emp.getFullName() + "'s account is inactive.");
+            if (!already && !projects.getMemberDao().isMember(p.getId(), uid))
+                return Result.fail(emp.getFullName() + " is not on this project's team. Add them on the Team tab first.");
+            names.add(emp.getFullName() + (emp.getEmployeeId() != null ? " (" + emp.getEmployeeId() + ")" : ""));
+        }
+        java.util.Set<Long> current = new java.util.LinkedHashSet<>(i.getAssigneeIds());
+        if (current.equals(wanted)) return Result.ok(UserService.MSG_NO_CHANGES, itemId);
+        if (wanted.isEmpty()) {
+            if (s != ChecklistStatus.ASSIGNED && s != ChecklistStatus.IN_PROGRESS)
+                return Result.fail("Choose at least one employee.");
+        }
+        ChecklistStatus next = wanted.isEmpty() ? ChecklistStatus.OPEN : (s == ChecklistStatus.OPEN ? ChecklistStatus.ASSIGNED : s);
+        if (!dao.setAssignees(itemId, new java.util.ArrayList<>(wanted), actor.getId(), s, next)) return Result.fail(MSG_CONFLICT);
+        String before = i.getAssigneeNamesText();
+        String after = String.join(", ", names);
+        boolean reassign = !current.isEmpty();
+        String action = wanted.isEmpty() ? "CHECKLIST_ITEM_UNASSIGNED" : reassign ? "CHECKLIST_ITEM_REASSIGNED" : "CHECKLIST_ITEM_ASSIGNED";
+        logDao.log(actor.getId(), action, "PROJECT", p.getId(),
+                wanted.isEmpty() ? "Returned \"" + i.getTitle() + "\" to Open"
+                        : (reassign ? "Changed who works on \"" : "Assigned \"") + i.getTitle() + "\" to " + after);
+        audit.entry(actor, action, AuditService.M_CHECKLIST).record("CHECKLIST_ITEM", itemId).project(p.getId())
+                .change(before.isEmpty() ? null : before, after.isEmpty() ? null : after).write();
+        if (wanted.isEmpty()) return Result.ok("The item is open again for the team.", itemId);
+        return Result.ok("Assigned to " + after.replaceAll(" \\([^)]*\\)", "") + ".", itemId);
     }
 
     public Result unassign(User actor, long itemId) {
         ChecklistItem i = dao.findById(itemId);
         if (i == null) return Result.fail("Checklist item not found.");
         Result g = guardManage(actor, project(i.getProjectId())); if (g != null) return g;
-        if (i.getAssignedTo() == null) return Result.fail("Nobody holds this item.");
+        if (!i.isAssigned()) return Result.fail("Nobody holds this item.");
         if (i.getStatus() != ChecklistStatus.ASSIGNED && i.getStatus() != ChecklistStatus.IN_PROGRESS)
             return Result.fail("Only assigned or in-progress items can be returned to Open.");
-        if (!dao.unassign(itemId, i.getAssignedTo(), i.getStatus())) return Result.fail(MSG_CONFLICT);
+        if (!dao.setAssignees(itemId, java.util.List.of(), actor.getId(), i.getStatus(), ChecklistStatus.OPEN)) return Result.fail(MSG_CONFLICT);
         audit.entry(actor, "CHECKLIST_ITEM_UNASSIGNED", AuditService.M_CHECKLIST).record("CHECKLIST_ITEM", itemId).project(i.getProjectId())
-                .change(i.getAssignedToName(), null).write();
+                .change(i.getAssigneeNamesText(), null).write();
         return Result.ok("The item is open again for the team.", itemId);
     }
 
@@ -200,7 +260,7 @@ public class ChecklistService {
         if (p == null || p.isArchived() || !projects.getMemberDao().isMember(p.getId(), actor.getId()))
             return Result.fail("You can only pick up items on projects you are part of.");
         if (i.getAssignedTo() != null || i.getStatus() != ChecklistStatus.OPEN)
-            return Result.fail(actor.getId().equals(i.getAssignedTo()) ? "You already hold this item." : "Someone else has already taken this item.");
+            return Result.fail(i.isAssignee(actor.getId()) ? "You already hold this item." : "Someone else has already taken this item.");
         if (!dao.claim(itemId, actor.getId())) return Result.fail("Someone else has already taken this item.");
         logDao.log(actor.getId(), "CHECKLIST_ITEM_CLAIMED", "PROJECT", p.getId(), actor.getFullName() + " picked up \"" + i.getTitle() + "\"");
         audit.entry(actor, "CHECKLIST_ITEM_CLAIMED", AuditService.M_CHECKLIST).record("CHECKLIST_ITEM", itemId).project(p.getId())
@@ -211,13 +271,15 @@ public class ChecklistService {
     public Result release(User actor, long itemId) {
         ChecklistItem i = dao.findById(itemId);
         if (i == null) return Result.fail("Checklist item not found.");
-        if (actor == null || !actor.getId().equals(i.getAssignedTo())) return Result.fail("You don't hold this item.");
+        if (actor == null || !i.isAssignee(actor.getId())) return Result.fail("You don't hold this item.");
         if (!"SELF".equals(i.getAllocationMode())) return Result.fail("Your manager assigned this item. Ask them to reassign it.");
         if (i.getStatus() != ChecklistStatus.ASSIGNED && i.getStatus() != ChecklistStatus.IN_PROGRESS)
             return Result.fail("Items can only be released before they are submitted.");
         Project p = project(i.getProjectId());
         if (p == null || p.isArchived()) return Result.fail("This project is archived.");
-        if (!dao.unassign(itemId, actor.getId(), i.getStatus())) return Result.fail(MSG_CONFLICT);
+        boolean ok = i.getAssigneeIds().size() > 1 ? dao.removeAssignee(itemId, actor.getId(), i.getStatus())
+                : dao.unassign(itemId, actor.getId(), i.getStatus());
+        if (!ok) return Result.fail(MSG_CONFLICT);
         audit.entry(actor, "CHECKLIST_ITEM_RELEASED", AuditService.M_CHECKLIST).record("CHECKLIST_ITEM", itemId).project(p.getId())
                 .change("Assigned to " + actor.getFullName(), "Open").write();
         return Result.ok("You released the item. It is open for the team again.", itemId);
@@ -227,7 +289,7 @@ public class ChecklistService {
 
     private Result guardHolder(User actor, ChecklistItem i) {
         if (i == null) return Result.fail("Checklist item not found.");
-        if (actor == null || !actor.getId().equals(i.getAssignedTo())) return Result.fail("Only the person holding this item can do that.");
+        if (actor == null || !i.isAssignee(actor.getId())) return Result.fail("Only the people assigned to this item can do that.");
         Project p = project(i.getProjectId());
         if (p == null || p.isArchived()) return Result.fail("This project is archived.");
         if (actor.getRole() == Role.EMPLOYEE && !projects.getMemberDao().isMember(p.getId(), actor.getId()))
@@ -299,7 +361,7 @@ public class ChecklistService {
         if (p == null || !isReviewer(actor, p)) return Result.fail("Only the project's manager or an admin can review this item.");
         if (p.isArchived()) return Result.fail("This project is archived.");
         if (!i.getStatus().isInReview()) return Result.fail("This item is not waiting for review.");
-        if (actor.getId().equals(i.getAssignedTo())) return Result.fail("You can't review your own work.");
+        if (i.isAssignee(actor.getId())) return Result.fail("You can't review your own work.");
         comment = ValidationUtil.trim(comment);
         ChecklistStatus to;
         String action;
@@ -352,7 +414,7 @@ public class ChecklistService {
         if (i == null) return Result.fail("Checklist item not found.");
         Result g = guardManage(actor, project(i.getProjectId())); if (g != null) return g;
         if (i.getStatus() != ChecklistStatus.NOT_APPLICABLE) return Result.fail("Only items marked not applicable can be reopened.");
-        ChecklistStatus to = i.getAssignedTo() == null ? ChecklistStatus.OPEN : ChecklistStatus.ASSIGNED;
+        ChecklistStatus to = !i.isAssigned() ? ChecklistStatus.OPEN : ChecklistStatus.ASSIGNED;
         if (!dao.transition(itemId, ChecklistStatus.NOT_APPLICABLE, to, null, null)) return Result.fail(MSG_CONFLICT);
         audit.entry(actor, "CHECKLIST_ITEM_REOPENED", AuditService.M_CHECKLIST).record("CHECKLIST_ITEM", itemId).project(i.getProjectId())
                 .change("Not Applicable", to.getLabel()).write();

@@ -58,8 +58,13 @@ public class DocumentService {
         if (u == null || i == null || p == null || p.isArchived()) return false;
         if (i.getStatus() == ChecklistStatus.APPROVED || i.getStatus() == ChecklistStatus.COMPLETED || i.getStatus() == ChecklistStatus.NOT_APPLICABLE) return false;
         if (checklist.canManage(u, p)) return true;
-        return u.getRole() == Role.EMPLOYEE && u.getId().equals(i.getAssignedTo()) && i.getStatus().isWorkable()
+        return u.getRole() == Role.EMPLOYEE && i.isAssignee(u.getId()) && i.getStatus().isWorkable()
                 && members.isMember(p.getId(), u.getId());
+    }
+
+    /** After the client asks for changes, the manager (or an admin) may upload the next version, even on an approved item. */
+    public boolean canReplaceForClient(User u, ChecklistDocument d, Project p) {
+        return u != null && d != null && p != null && !p.isArchived() && d.isClientChangesOpen() && checklist.canManage(u, p);
     }
 
     /** Download rule for internal users. Clients use canClientDownload. */
@@ -69,7 +74,7 @@ public class DocumentService {
         if (u.getRole() == Role.MANAGER) return u.getId().equals(p.getManagerId());
         if (u.getRole() == Role.EMPLOYEE) {
             if (p.isArchived() || !members.isMember(p.getId(), u.getId())) return false;
-            return u.getId().equals(i.getAssignedTo()) || dao.uploadedVersion(d.getId(), u.getId());
+            return i.isAssignee(u.getId()) || dao.uploadedVersion(d.getId(), u.getId());
         }
         return false;
     }
@@ -91,10 +96,41 @@ public class DocumentService {
     // ---------- upload ----------
 
     public Result upload(User actor, long itemId, String title, boolean clientVisible, Upload file) {
+        return upload(actor, itemId, title, clientVisible, file, null);
+    }
+
+    /**
+     * The document an upload should become the next version of, or null for a new document.
+     * versionOf: a document id, "new" for a separate document, or empty. When empty and the reviewer asked for
+     * changes, the upload becomes the next version of the item's most recently changed document (v2, v3, ...).
+     */
+    public ChecklistDocument versionTarget(User actor, ChecklistItem i, String versionOf) {
+        if ("new".equals(versionOf)) return null;
+        List<ChecklistDocument> mine = visibleOnItem(actor, i);
+        Long id = ValidationUtil.parseLong(versionOf);
+        if (id != null) {
+            for (ChecklistDocument d : mine) if (d.getId().equals(id)) return d;
+            return null;
+        }
+        if (i.getStatus() != ChecklistStatus.CHANGES_REQUESTED || mine.isEmpty()) return null;
+        ChecklistDocument best = mine.get(0);
+        for (ChecklistDocument d : mine)
+            if (d.getUpdatedAt() != null && (best.getUpdatedAt() == null || d.getUpdatedAt().isAfter(best.getUpdatedAt()))) best = d;
+        return best;
+    }
+
+    public Result upload(User actor, long itemId, String title, boolean clientVisible, Upload file, String versionOf) {
         ChecklistItem i = items.findById(itemId);
         if (i == null) return Result.fail("Checklist item not found.");
         Project p = checklist.project(i.getProjectId());
         if (!canUpload(actor, i, p)) return fail(actor, i, "You can't add documents to this item right now.", file);
+        if (versionOf != null && !versionOf.isBlank() && !"new".equals(versionOf) && ValidationUtil.parseLong(versionOf) != null
+                && versionTarget(actor, i, versionOf) == null) return Result.fail("That document can't be found on this item.");
+        ChecklistDocument target = versionTarget(actor, i, versionOf);
+        if (target != null) {
+            Result r = newVersion(actor, target.getId(), file);
+            return r.ok ? Result.ok("Saved as v" + (target.getCurrentVersion() + 1) + " of \"" + target.getTitle() + "\". Earlier versions are kept.", target.getId()) : r;
+        }
         title = ValidationUtil.trim(title);
         if (ValidationUtil.isBlank(title)) title = file == null ? null : baseName(file.fileName());
         if (ValidationUtil.isBlank(title)) return Result.fail("Give the document a title.");
@@ -117,7 +153,8 @@ public class DocumentService {
         if (d == null) return Result.fail("Document not found.");
         ChecklistItem i = items.findById(d.getItemId());
         Project p = checklist.project(d.getProjectId());
-        if (!canUpload(actor, i, p) || !canDownload(actor, d, i, p)) return fail(actor, i, "You can't replace this document right now.", file);
+        boolean allowed = canUpload(actor, i, p) || canReplaceForClient(actor, d, p);
+        if (!allowed || !canDownload(actor, d, i, p)) return fail(actor, i, "You can't replace this document right now.", file);
         Stored s;
         try { s = store(file); } catch (IllegalArgumentException e) { return fail(actor, i, e.getMessage(), file); }
         catch (IOException e) { return Result.fail("The file could not be saved. Please try again."); }
@@ -141,6 +178,34 @@ public class DocumentService {
         audit.entry(actor, "DOCUMENT_VISIBILITY_CHANGED", AuditService.M_DOCUMENTS).record("DOCUMENT", documentId).project(p.getId())
                 .change(d.isClientVisible() ? "Visible to client" : "Internal", visible ? "Visible to client" : "Internal").details(d.getTitle()).write();
         return Result.ok(visible ? "The client can see this document once the item is approved." : "The document is internal only now.", documentId);
+    }
+
+    /**
+     * The client's answer on a shared document: ACCEPTED, or CHANGES_REQUESTED with a comment.
+     * Only possible after the client has opened the current version, and once per version.
+     */
+    public Result clientDecision(User client, Project p, long documentId, String decision, String comment) {
+        ChecklistDocument d = dao.findById(documentId);
+        ChecklistItem i = d == null ? null : items.findById(d.getItemId());
+        if (d == null || p == null || !d.getProjectId().equals(p.getId()) || !canClientDownload(client, d, i, p))
+            return Result.fail("You can't answer on this document.");
+        if (!"ACCEPTED".equals(decision) && !"CHANGES_REQUESTED".equals(decision)) return Result.fail("Choose Accept or Request changes.");
+        if (!dao.clientViewed(documentId, d.getCurrentVersion(), client.getId()))
+            return Result.fail("Please open the document before you accept it or ask for changes.");
+        comment = ValidationUtil.trim(comment);
+        if ("CHANGES_REQUESTED".equals(decision) && (ValidationUtil.isBlank(comment) || comment.length() < 10))
+            return Result.fail("Please say what needs to change (at least 10 characters).");
+        if (comment != null && comment.length() > 2000) return Result.fail("Please keep your comment to 2000 characters or fewer.");
+        if (ValidationUtil.isBlank(comment)) comment = null;
+        if (!dao.addClientFeedback(documentId, d.getCurrentVersion(), client.getId(), decision, comment))
+            return Result.fail("You have already answered on this version. A new version will come back to you.");
+        boolean ok = "ACCEPTED".equals(decision);
+        String what = d.getTitle() + " v" + d.getCurrentVersion();
+        new com.checklist.dao.ActivityLogDao().log(client.getId(), ok ? "CLIENT_DOCUMENT_ACCEPTED" : "CLIENT_CHANGES_REQUESTED", "PROJECT", p.getId(),
+                (ok ? "Client accepted \"" : "Client asked for changes on \"") + what + "\"");
+        audit.entry(client, ok ? "CLIENT_DOCUMENT_ACCEPTED" : "CLIENT_CHANGES_REQUESTED", AuditService.M_DOCUMENTS).record("DOCUMENT", documentId)
+                .project(p.getId()).change(null, ok ? "Accepted" : "Changes requested").reason(comment).details(what).write();
+        return Result.ok(ok ? "Thank you. You accepted \"" + d.getTitle() + "\"." : "Thank you. Your request was sent to the project team.", documentId);
     }
 
     /** Records a download in the audit log (who, which version). */

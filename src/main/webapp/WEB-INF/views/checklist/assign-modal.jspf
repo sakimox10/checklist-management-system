@@ -1,0 +1,28 @@
+<%-- "Assign" popup: tick one or more team members for a checklist item. Expects: members (project team), assignReturn.
+     Opened by any button with data-assign-open="{itemId}" data-picked="{current ids, comma separated}" data-item-title. --%>
+<div class="modal-overlay" id="assignModal" aria-hidden="true">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="assignModalTitle">
+        <h3 id="assignModalTitle">Assign item</h3>
+        <p>Tick everyone who should work on <strong data-pick-title></strong>. Any of them can upload documents and submit it.</p>
+        <form method="post" action="#" data-action-base="${pageContext.request.contextPath}/checklist/items/">
+            <input type="hidden" name="_csrf" value="${csrfToken}">
+            <input type="hidden" name="returnTo" value="${assignReturn}">
+            <ul class="picker-list">
+                <c:forEach var="am" items="${members}">
+                    <li><label class="picker-row">
+                        <input type="checkbox" name="userId" class="picker-check" value="${am.id}" ${am.active ? '' : 'data-locked'}>
+                        <span class="picker-circle" aria-hidden="true"></span>
+                        <span class="picker-info"><span class="picker-name"><c:out value="${am.fullName}"/></span>
+                            <span class="small muted"><c:out value="${empty am.employeeId ? '—' : am.employeeId}"/> &middot; <c:out value="${empty am.department ? '—' : am.department}"/></span></span>
+                        <c:if test="${!am.active}"><span class="badge badge-inactive picker-meta">Inactive</span></c:if>
+                    </label></li>
+                </c:forEach>
+            </ul>
+            <div class="modal-actions" style="align-items:center;">
+                <span class="small muted" data-pick-count style="margin-right:auto;">No one selected</span>
+                <button type="button" class="btn btn-secondary" data-pick-close>Cancel</button>
+                <button type="submit" class="btn btn-primary" data-pick-submit disabled>Save</button>
+            </div>
+        </form>
+    </div>
+</div>

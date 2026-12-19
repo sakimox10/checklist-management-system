@@ -14,7 +14,12 @@ public class ChecklistItemDao {
     private static final String SELECT = "SELECT i.*, p.project_code, p.project_name, p.manager_id, " +
             "a.full_name AS assignee_name, a.employee_id AS assignee_emp_id, ab.full_name AS assigned_by_name, " +
             "r.full_name AS reviewer_name, cb.full_name AS creator_name, " +
-            "(SELECT COUNT(*) FROM checklist_documents d WHERE d.item_id = i.id) AS doc_count " +
+            "(SELECT COUNT(*) FROM checklist_documents d WHERE d.item_id = i.id) AS doc_count, " +
+            "(SELECT GROUP_CONCAT(CONCAT(x.user_id, CHAR(31 USING utf8mb4), u2.full_name) ORDER BY x.assigned_at, u2.full_name SEPARATOR '\\n') " +
+            "   FROM checklist_item_assignees x JOIN users u2 ON u2.id = x.user_id WHERE x.item_id = i.id) AS assignee_list, " +
+            "(SELECT CONCAT(f.decision, CHAR(31 USING utf8mb4), f.version_no, CHAR(31 USING utf8mb4), d2.current_version, CHAR(31 USING utf8mb4), d2.title, CHAR(31 USING utf8mb4), COALESCE(f.comment, '')) " +
+            "   FROM client_document_feedback f JOIN checklist_documents d2 ON d2.id = f.document_id " +
+            "   WHERE d2.item_id = i.id ORDER BY f.created_at DESC, f.id DESC LIMIT 1) AS client_feedback " +
             "FROM project_checklist_items i JOIN projects p ON p.id = i.project_id " +
             "LEFT JOIN users a ON a.id = i.assigned_to LEFT JOIN users ab ON ab.id = i.assigned_by " +
             "LEFT JOIN users r ON r.id = i.reviewed_by LEFT JOIN users cb ON cb.id = i.created_by ";
@@ -55,6 +60,26 @@ public class ChecklistItemDao {
         i.setCreatedAt(getTime(rs, "created_at"));
         i.setUpdatedAt(getTime(rs, "updated_at"));
         i.setDocumentCount(rs.getInt("doc_count"));
+        String al = rs.getString("assignee_list");
+        if (al != null && !al.isEmpty()) {
+            for (String part : al.split("\n")) {
+                int k = part.indexOf('\u001f');
+                if (k < 0) continue;
+                i.addAssignee(Long.parseLong(part.substring(0, k)), part.substring(k + 1));
+            }
+        } else if (i.getAssignedTo() != null) {
+            i.addAssignee(i.getAssignedTo(), i.getAssignedToName());
+        }
+        String cf = rs.getString("client_feedback");
+        if (cf != null) {
+            String[] f = cf.split("\u001f", 5);
+            if (f.length == 5) {
+                i.setClientDecision(f[0]);
+                i.setClientDecisionStale(Integer.parseInt(f[1]) < Integer.parseInt(f[2]));
+                i.setClientDecisionDoc(f[3]);
+                i.setClientComment(f[4].isEmpty() ? null : f[4]);
+            }
+        }
         return i;
     }
 
@@ -69,8 +94,14 @@ public class ChecklistItemDao {
         return list(SELECT + "WHERE i.project_id = ? AND i.client_visible = 1 AND i.status <> 'NOT_APPLICABLE' ORDER BY i.sort_order, i.id", this::map, projectId);
     }
 
+    /** Items this employee holds, alone or together with others. */
     public List<ChecklistItem> assignedTo(long userId) {
-        return list(SELECT + "WHERE i.assigned_to = ? AND p.is_archived = 0 ORDER BY (i.due_date IS NULL), i.due_date, i.id", this::map, userId);
+        return list(SELECT + "WHERE EXISTS (SELECT 1 FROM checklist_item_assignees x WHERE x.item_id = i.id AND x.user_id = ?) " +
+                "AND p.is_archived = 0 ORDER BY (i.due_date IS NULL), i.due_date, i.id", this::map, userId);
+    }
+
+    public boolean isAssignee(long itemId, long userId) {
+        return count("SELECT COUNT(*) FROM checklist_item_assignees WHERE item_id=? AND user_id=?", itemId, userId) > 0;
     }
 
     /** Open, unassigned items on non-archived projects the employee is a member of. */
@@ -139,8 +170,84 @@ public class ChecklistItemDao {
 
     /** Atomic self-selection: succeeds only if nobody holds the item and it is still Open. */
     public boolean claim(long itemId, long userId) {
-        return JdbcHelper.update("UPDATE project_checklist_items SET assigned_to=?, assigned_by=?, assigned_at=NOW(), allocation_mode='SELF', status='ASSIGNED' " +
+        boolean won = JdbcHelper.update("UPDATE project_checklist_items SET assigned_to=?, assigned_by=?, assigned_at=NOW(), allocation_mode='SELF', status='ASSIGNED' " +
                 "WHERE id=? AND assigned_to IS NULL AND status='OPEN'", userId, userId, itemId) == 1;
+        if (won) {
+            JdbcHelper.update("DELETE FROM checklist_item_assignees WHERE item_id=?", itemId);
+            JdbcHelper.update("INSERT IGNORE INTO checklist_item_assignees (item_id, user_id, assigned_by) VALUES (?,?,?)", itemId, userId, userId);
+        }
+        return won;
+    }
+
+    /**
+     * Manager sets the full list of people on an item, in one transaction. The item row is locked first and must
+     * still be in expectedStatus, so two managers (or a manager and a self-claim) can't overwrite each other.
+     * An empty list returns the item to Open. assigned_to keeps one "first" holder for older screens and reports.
+     */
+    public boolean setAssignees(long itemId, List<Long> userIds, long managerId, ChecklistStatus expectedStatus, ChecklistStatus newStatus) {
+        try (Connection c = DbUtil.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                String current;
+                Long primary;
+                try (PreparedStatement ps = c.prepareStatement("SELECT status, assigned_to FROM project_checklist_items WHERE id=? FOR UPDATE")) {
+                    ps.setLong(1, itemId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (!rs.next()) { c.rollback(); return false; }
+                        current = rs.getString(1);
+                        long a = rs.getLong(2);
+                        primary = rs.wasNull() ? null : a;
+                    }
+                }
+                if (!expectedStatus.name().equals(current)) { c.rollback(); return false; }
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM checklist_item_assignees WHERE item_id=?")) { ps.setLong(1, itemId); ps.executeUpdate(); }
+                if (userIds.isEmpty()) {
+                    try (PreparedStatement ps = c.prepareStatement("UPDATE project_checklist_items SET assigned_to=NULL, assigned_by=NULL, assigned_at=NULL, allocation_mode=NULL, status='OPEN' WHERE id=?")) {
+                        ps.setLong(1, itemId); ps.executeUpdate();
+                    }
+                } else {
+                    try (PreparedStatement ps = c.prepareStatement("INSERT INTO checklist_item_assignees (item_id, user_id, assigned_by) VALUES (?,?,?)")) {
+                        for (Long uid : userIds) { ps.setLong(1, itemId); ps.setLong(2, uid); ps.setLong(3, managerId); ps.addBatch(); }
+                        ps.executeBatch();
+                    }
+                    long first = primary != null && userIds.contains(primary) ? primary : userIds.get(0);
+                    try (PreparedStatement ps = c.prepareStatement("UPDATE project_checklist_items SET assigned_to=?, assigned_by=?, assigned_at=NOW(), allocation_mode='MANAGER', status=? WHERE id=?")) {
+                        ps.setLong(1, first); ps.setLong(2, managerId); ps.setString(3, newStatus.name()); ps.setLong(4, itemId); ps.executeUpdate();
+                    }
+                }
+                c.commit();
+                return true;
+            } catch (SQLException e) { c.rollback(); throw e; }
+            finally { c.setAutoCommit(true); }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to assign checklist item: " + e.getMessage(), e);
+        }
+    }
+
+    /** One person leaves an item they hold with others. The item stays with the rest. */
+    public boolean removeAssignee(long itemId, long userId, ChecklistStatus expectedStatus) {
+        try (Connection c = DbUtil.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = c.prepareStatement("SELECT status FROM project_checklist_items WHERE id=? FOR UPDATE")) {
+                    ps.setLong(1, itemId);
+                    try (ResultSet rs = ps.executeQuery()) { if (!rs.next() || !expectedStatus.name().equals(rs.getString(1))) { c.rollback(); return false; } }
+                }
+                int n;
+                try (PreparedStatement ps = c.prepareStatement("DELETE FROM checklist_item_assignees WHERE item_id=? AND user_id=?")) {
+                    ps.setLong(1, itemId); ps.setLong(2, userId); n = ps.executeUpdate();
+                }
+                if (n == 0) { c.rollback(); return false; }
+                try (PreparedStatement ps = c.prepareStatement("UPDATE project_checklist_items SET assigned_to=(SELECT user_id FROM checklist_item_assignees WHERE item_id=? ORDER BY assigned_at LIMIT 1) WHERE id=? AND assigned_to=?")) {
+                    ps.setLong(1, itemId); ps.setLong(2, itemId); ps.setLong(3, userId); ps.executeUpdate();
+                }
+                c.commit();
+                return true;
+            } catch (SQLException e) { c.rollback(); throw e; }
+            finally { c.setAutoCommit(true); }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to update checklist item: " + e.getMessage(), e);
+        }
     }
 
     /** Manager assignment or reassignment. expectedAssignee guards against changes made in between (null = unassigned). */
@@ -151,8 +258,10 @@ public class ChecklistItemDao {
     }
 
     public boolean unassign(long itemId, long expectedAssignee, ChecklistStatus expectedStatus) {
-        return JdbcHelper.update("UPDATE project_checklist_items SET assigned_to=NULL, assigned_by=NULL, assigned_at=NULL, allocation_mode=NULL, status='OPEN' " +
+        boolean ok = JdbcHelper.update("UPDATE project_checklist_items SET assigned_to=NULL, assigned_by=NULL, assigned_at=NULL, allocation_mode=NULL, status='OPEN' " +
                 "WHERE id=? AND assigned_to=? AND status=?", itemId, expectedAssignee, expectedStatus) == 1;
+        if (ok) JdbcHelper.update("DELETE FROM checklist_item_assignees WHERE item_id=?", itemId);
+        return ok;
     }
 
     /** Moves an item from one status to another only if it is still in the expected state (and held by the expected user). */
@@ -160,7 +269,8 @@ public class ChecklistItemDao {
         StringBuilder sql = new StringBuilder("UPDATE project_checklist_items SET status=?");
         if (extraSet != null) sql.append(", ").append(extraSet);
         sql.append(" WHERE id=? AND status=?");
-        if (holder != null) sql.append(" AND assigned_to=").append(holder.longValue());
+        if (holder != null) sql.append(" AND EXISTS (SELECT 1 FROM checklist_item_assignees x WHERE x.item_id = project_checklist_items.id AND x.user_id=")
+                .append(holder.longValue()).append(")");
         List<Object> p = new ArrayList<>();
         p.add(to);
         p.addAll(Arrays.asList(extraParams));

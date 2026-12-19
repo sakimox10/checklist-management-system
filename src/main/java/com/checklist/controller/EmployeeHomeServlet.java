@@ -24,6 +24,7 @@ public class EmployeeHomeServlet extends HttpServlet {
     private final ChecklistItemDao items = new ChecklistItemDao();
     private final ProjectDao projectDao = new ProjectDao();
     private final ProjectService projectService = new ProjectService();
+    private final com.checklist.service.DocumentService documents = new com.checklist.service.DocumentService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -34,7 +35,11 @@ public class EmployeeHomeServlet extends HttpServlet {
         if ("/employee/home".equals(sp)) { home(req, resp, u); return; }
         if ("/employee/uploads".equals(sp)) {
             req.setAttribute("activeNav", "uploads");
-            req.setAttribute("uploads", new com.checklist.dao.DocumentDao().uploadedBy(u.getId()));
+            List<com.checklist.model.DocumentVersion> ups = new com.checklist.dao.DocumentDao().uploadedBy(u.getId());
+            req.setAttribute("uploads", ups);
+            Map<Long, String> upProjects = new LinkedHashMap<>();
+            for (com.checklist.model.DocumentVersion v : ups) upProjects.putIfAbsent(v.getProjectId(), v.getProjectCode());
+            req.setAttribute("uploadProjects", upProjects);
             req.getRequestDispatcher("/WEB-INF/views/employee/uploads.jsp").forward(req, resp);
             return;
         }
@@ -50,7 +55,25 @@ public class EmployeeHomeServlet extends HttpServlet {
             if (!projectService.canView(u, p)) { resp.sendError(403); return; }
             req.setAttribute("activeNav", "my-projects");
             req.setAttribute("project", p);
-            req.setAttribute("checklistItems", items.forProject(p.getId()));
+            List<ChecklistItem> rows = items.forProject(p.getId());
+            req.setAttribute("checklistItems", rows);
+            // Items this employee may add a document to (same rule as the item page's upload form)
+            Set<Long> uploadable = new HashSet<>();
+            Map<Long, List<com.checklist.model.ChecklistDocument>> uploadDocs = new HashMap<>();
+            Map<Long, Long> uploadAuto = new HashMap<>();
+            for (ChecklistItem it : rows) {
+                if (!it.isAssignee(u.getId()) || !documents.canUpload(u, it, p)) continue;
+                uploadable.add(it.getId());
+                if (it.getDocumentCount() > 0) {
+                    List<com.checklist.model.ChecklistDocument> ds = documents.visibleOnItem(u, it);
+                    if (!ds.isEmpty()) uploadDocs.put(it.getId(), ds);
+                    com.checklist.model.ChecklistDocument auto = documents.versionTarget(u, it, null);
+                    if (auto != null) uploadAuto.put(it.getId(), auto.getId());
+                }
+            }
+            req.setAttribute("uploadableIds", uploadable);
+            req.setAttribute("uploadDocs", uploadDocs);
+            req.setAttribute("uploadAuto", uploadAuto);
             int[] prog = items.progress(p.getId(), false);
             req.setAttribute("progress", prog);
             req.setAttribute("progressPercent", ChecklistItemDao.percent(prog));

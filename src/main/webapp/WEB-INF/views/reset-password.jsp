@@ -89,6 +89,6 @@
         </div>
     </section>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

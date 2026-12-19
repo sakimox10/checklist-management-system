@@ -74,12 +74,15 @@ public class ManagerProjectsServlet extends HttpServlet {
                 req.setAttribute("form", p);
                 req.setAttribute("projectId", id);
                 req.setAttribute("projectCode", existing.getProjectCode());
+                req.setAttribute("savedStatus", existing.getStatus());
                 req.setAttribute("managers", projectService.getUserDao().findManagers());
                 req.setAttribute("clients", projectService.getUserDao().findActiveByRole(com.checklist.model.Role.CLIENT));
                 req.getRequestDispatcher("/WEB-INF/views/manager/project-form.jsp").forward(req, resp);
                 return;
             }
-            FlashUtil.set(req.getSession(), "success", r.message);
+            boolean noChange = ProjectService.MSG_NO_CHANGES.equals(r.message);
+            FlashUtil.set(req.getSession(), noChange ? "info" : "success", r.message);
+            if (noChange) { resp.sendRedirect(req.getContextPath() + "/manager/projects/" + id + "/edit"); return; }
             resp.sendRedirect(req.getContextPath() + "/manager/projects/" + id);
             return;
         }
@@ -111,7 +114,10 @@ public class ManagerProjectsServlet extends HttpServlet {
         }
         if (path.matches("^/\\d+/members$")) {
             long id = Long.parseLong(path.split("/")[1]);
-            ProjectService.Result r = projectService.addMember(actor, id, ValidationUtil.parseLong(req.getParameter("userId")));
+            String[] raw = req.getParameterValues("userId");
+            java.util.List<Long> userIds = new java.util.ArrayList<>();
+            if (raw != null) for (String v : raw) { Long uid = ValidationUtil.parseLong(v); if (uid != null) userIds.add(uid); }
+            ProjectService.Result r = projectService.addMembers(actor, id, userIds);
             FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
             resp.sendRedirect(req.getContextPath() + "/manager/projects/" + id + "#team");
             return;
@@ -141,11 +147,16 @@ public class ManagerProjectsServlet extends HttpServlet {
         boolean myOnly = "my".equalsIgnoreCase(scope);
         Long managerId = (actor.getRole().name().equals("ADMIN") && !myOnly) ? null : actor.getId();
         if (archived == null || archived.isBlank()) archived = "active";
-        List<Project> projects = projectService.getProjectDao().search(managerId, q, status, priority, from, to, archived, sort);
+        String client = ValidationUtil.trim(req.getParameter("client"));
+        if (!"active".equalsIgnoreCase(archived) && !"archived".equalsIgnoreCase(archived) && !"all".equalsIgnoreCase(archived)) archived = "active";
+        archived = archived.toLowerCase();
+        List<Project> projects = projectService.getProjectDao().searchForUser(managerId, null, null, q, status, priority, from, to, archived, sort, client);
+        req.setAttribute("clientFilter", client);
+        req.setAttribute("clientNames", projectService.getProjectDao().distinctClients(managerId));
         req.setAttribute("projects", projects);
         req.setAttribute("q", q); req.setAttribute("statusFilter", status); req.setAttribute("priorityFilter", priority);
         req.setAttribute("deadlineFrom", from); req.setAttribute("deadlineTo", to); req.setAttribute("archivedFilter", archived);
-        req.setAttribute("sort", sort == null ? "newest" : sort);
+        req.setAttribute("sort", sort);
         req.setAttribute("myOnly", myOnly);
         req.setAttribute("statuses", ProjectStatus.values());
         req.setAttribute("priorities", ProjectPriority.values());
@@ -177,10 +188,21 @@ public class ManagerProjectsServlet extends HttpServlet {
         req.setAttribute("activities", projectService.getLogDao().recentForEntity("PROJECT", id, 20));
         req.setAttribute("members", projectService.getMemberDao().members(id));
         req.setAttribute("canManage", projectService.canManage(actor, p));
-        if (projectService.canManage(actor, p)) req.setAttribute("eligibleMembers", projectService.getMemberDao().eligible(id));
+        if (projectService.canManage(actor, p)) {
+            java.util.List<com.checklist.model.User> members = projectService.getMemberDao().members(id);
+            java.util.Set<Long> memberIds = new java.util.HashSet<>();
+            for (com.checklist.model.User m : members) memberIds.add(m.getId());
+            req.setAttribute("memberIds", memberIds);
+            req.setAttribute("allEmployees", projectService.getMemberDao().activeEmployees());
+        }
         if (p.getClientUserId() != null) projectService.getUserDao().findById(p.getClientUserId()).ifPresent(cu -> req.setAttribute("clientAccount", cu));
         com.checklist.dao.ChecklistItemDao itemDao = new com.checklist.dao.ChecklistItemDao();
-        req.setAttribute("checklistItems", itemDao.forProject(id));
+        java.util.List<com.checklist.model.ChecklistItem> clItems = itemDao.forProject(id);
+        req.setAttribute("checklistItems", clItems);
+        req.setAttribute("checklistStatuses", com.checklist.model.ChecklistStatus.values());
+        java.util.Set<Long> applied = new java.util.HashSet<>();
+        for (com.checklist.model.ChecklistItem ci : clItems) if (ci.getTemplateId() != null) applied.add(ci.getTemplateId());
+        req.setAttribute("appliedTemplateIds", applied);
         int[] prog = itemDao.progress(id, false);
         req.setAttribute("progress", prog);
         req.setAttribute("progressPercent", com.checklist.dao.ChecklistItemDao.percent(prog));
@@ -196,6 +218,7 @@ public class ManagerProjectsServlet extends HttpServlet {
         req.setAttribute("formAction", req.getContextPath() + "/manager/projects/" + id + "/edit");
         req.setAttribute("projectId", id);
         req.setAttribute("projectCode", p.getProjectCode());
+        req.setAttribute("savedStatus", p.getStatus());
         req.setAttribute("managers", projectService.getUserDao().findManagers());
         req.setAttribute("clients", projectService.getUserDao().findActiveByRole(com.checklist.model.Role.CLIENT));
         Map<String, String> form = new HashMap<>();

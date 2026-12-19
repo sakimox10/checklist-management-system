@@ -50,12 +50,18 @@ public class ChecklistServlet extends HttpServlet {
         req.setAttribute("project", p);
         req.setAttribute("canManage", manage);
         req.setAttribute("isReviewer", service.isReviewer(u, p));
-        req.setAttribute("isHolder", u.getId().equals(i.getAssignedTo()));
+        req.setAttribute("isHolder", i.isAssignee(u.getId()));
         req.setAttribute("comments", service.getDao().comments(id));
         req.setAttribute("reviews", service.getDao().reviews(id));
         if (u.getRole() != Role.EMPLOYEE) req.setAttribute("history", auditDao.forRecord("CHECKLIST_ITEM", id, 50));
         if (manage) req.setAttribute("members", new com.checklist.dao.ProjectMemberDao().members(p.getId()));
-        req.setAttribute("documents", docs.visibleOnItem(u, i));
+        java.util.List<ChecklistDocument> visibleDocs = docs.visibleOnItem(u, i);
+        req.setAttribute("documents", visibleDocs);
+        com.checklist.model.ChecklistDocument autoTarget = docs.versionTarget(u, i, null);
+        req.setAttribute("autoVersionDocId", autoTarget == null ? null : autoTarget.getId());
+        java.util.Set<Long> replaceable = new java.util.HashSet<>();
+        for (ChecklistDocument d : visibleDocs) if (docs.canReplaceForClient(u, d, p)) replaceable.add(d.getId());
+        req.setAttribute("clientReplaceIds", replaceable);
         req.setAttribute("canUpload", docs.canUpload(u, i, p));
         req.getRequestDispatcher("/WEB-INF/views/checklist/item.jsp").forward(req, resp);
     }
@@ -101,7 +107,7 @@ public class ChecklistServlet extends HttpServlet {
         if (m.matches()) {
             long pid = Long.parseLong(m.group(1));
             ChecklistService.Result r = "apply-template".equals(m.group(2))
-                    ? service.applyTemplate(u, pid, ValidationUtil.parseLong(req.getParameter("templateId")), req.getParameter("dueDate"))
+                    ? service.applyTemplates(u, pid, longs(req.getParameterValues("templateId")), req.getParameter("dueDate"))
                     : service.addItem(u, pid, params(req));
             flash(req, r);
             resp.sendRedirect(ctx + "/manager/projects/" + pid + "#checklist");
@@ -124,9 +130,10 @@ public class ChecklistServlet extends HttpServlet {
         if (m.matches()) {
             long itemId = Long.parseLong(m.group(1));
             com.checklist.service.DocumentService.Result dr = docs.upload(u, itemId, req.getParameter("title"),
-                    "1".equals(req.getParameter("clientVisible")), upload(req));
+                    "1".equals(req.getParameter("clientVisible")), upload(req), req.getParameter("versionOf"));
             flashDoc(req, dr);
-            resp.sendRedirect(ctx + "/checklist/items/" + itemId + "#documents");
+            String back = localReturn(req);
+            resp.sendRedirect(back != null ? ctx + back : ctx + "/checklist/items/" + itemId + "#documents");
             return;
         }
 
@@ -141,7 +148,7 @@ public class ChecklistServlet extends HttpServlet {
             case "edit" -> r = service.editItem(u, id, params(req));
             case "move-up" -> r = service.move(u, id, -1);
             case "move-down" -> r = service.move(u, id, 1);
-            case "assign" -> r = service.assign(u, id, ValidationUtil.parseLong(req.getParameter("userId")));
+            case "assign" -> r = service.assign(u, id, longs(req.getParameterValues("userId")));
             case "unassign" -> r = service.unassign(u, id);
             case "claim" -> r = service.claim(u, id);
             case "release" -> r = service.release(u, id);
@@ -179,9 +186,21 @@ public class ChecklistServlet extends HttpServlet {
 
     /** Only local paths are accepted as return targets. */
     private static String returnTo(HttpServletRequest req, String ctx, ChecklistItem i) {
+        String rt = localReturn(req);
+        return rt != null ? ctx + rt : ctx + "/checklist/items/" + i.getId();
+    }
+
+    /** The returnTo parameter if it is a safe in-app path, otherwise null. */
+    private static String localReturn(HttpServletRequest req) {
         String rt = req.getParameter("returnTo");
-        if (rt != null && rt.matches("^/(manager|employee|checklist)/[A-Za-z0-9/_\\-?=&#]*$") && !rt.contains("//")) return ctx + rt;
-        return ctx + "/checklist/items/" + i.getId();
+        if (rt != null && rt.matches("^/(manager|employee|checklist)/[A-Za-z0-9/_\\-?=&#]*$") && !rt.contains("//")) return rt;
+        return null;
+    }
+
+    private static java.util.List<Long> longs(String[] raw) {
+        java.util.List<Long> out = new java.util.ArrayList<>();
+        if (raw != null) for (String v : raw) { Long x = ValidationUtil.parseLong(v); if (x != null) out.add(x); }
+        return out;
     }
 
     private static Map<String, String> params(HttpServletRequest req) {

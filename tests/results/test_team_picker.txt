@@ -1,0 +1,37 @@
+PASS third employee created
+PASS project page loads
+PASS old Add employee dropdown is gone
+PASS only one Add to team button opens the popup
+PASS popup is on the page
+PASS popup lists every active employee
+PASS inactive employee not listed
+PASS clients and managers not listed
+PASS nobody locked before anyone is on the team
+PASS Add button starts disabled
+PASS two employees added in one submit
+PASS success message names both
+PASS each add logged in Activity
+PASS each add in audit log
+PASS team members still listed but locked
+PASS others selectable
+PASS On team badge shown
+PASS new employee added alongside one already on team
+PASS message says who was already on the team
+PASS no duplicate audit for the skipped one
+PASS all already on team gives an error
+PASS employee on another project is selectable here
+PASS same employees added to a second project
+PASS nothing selected is rejected
+PASS inactive in the list rejects the whole submit
+PASS client in the list rejects the whole submit
+PASS junk ids ignored, valid one added
+PASS other manager cannot add to project 1
+PASS other manager sees no popup
+PASS employee cannot add members
+PASS missing CSRF token rejected
+PASS admin can add several to any project
+PASS project 2 archived
+PASS archived project has no Add to team
+PASS cannot add to archived project
+
+35/35 checks passed

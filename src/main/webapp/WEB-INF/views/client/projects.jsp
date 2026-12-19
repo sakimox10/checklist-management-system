@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <!DOCTYPE html>
 <html lang="en">
@@ -28,36 +29,18 @@
                         <p>${totalCount} project(s) visible to your account.</p>
                     </div>
                 </div>
-                <div class="filters">
-                    <form method="get" action="${pageContext.request.contextPath}/client/projects" class="filters-row">
-                        <div class="form-group">
-                            <label class="form-label" for="q">Search</label>
-                            <input class="form-control" type="text" id="q" name="q" value="<c:out value='${q}'/>" placeholder="Project name or code">
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label" for="status">Status</label>
-                            <select class="form-select" id="status" name="status">
-                                <option value="">All statuses</option>
-                                <option value="NOT_STARTED" ${statusFilter == 'NOT_STARTED' ? 'selected' : ''}>Not Started</option>
-                                <option value="IN_PROGRESS" ${statusFilter == 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
-                                <option value="ON_HOLD" ${statusFilter == 'ON_HOLD' ? 'selected' : ''}>On Hold</option>
-                                <option value="COMPLETED" ${statusFilter == 'COMPLETED' ? 'selected' : ''}>Completed</option>
-                                <option value="CANCELLED" ${statusFilter == 'CANCELLED' ? 'selected' : ''}>Cancelled</option>
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label class="form-label" for="sort">Sort</label>
-                            <select class="form-select" id="sort" name="sort">
-                                <option value="newest" ${sort == 'newest' ? 'selected' : ''}>Newest</option>
-                                <option value="oldest" ${sort == 'oldest' ? 'selected' : ''}>Oldest</option>
-                                <option value="deadline" ${sort == 'deadline' ? 'selected' : ''}>Deadline</option>
-                            </select>
-                        </div>
-                        <div class="filter-actions">
-                            <button class="btn btn-primary btn-sm" type="submit">Apply</button>
-                            <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/client/projects">Reset</a>
-                        </div>
-                    </form>
+                <div class="lt-bar">
+                    <ui:listtools action="${pageContext.request.contextPath}/client/projects" q="${q}" sort="${sort}" placeholder="Search project name or code">
+                        <jsp:attribute name="filters">
+                            <ui:filter name="status" label="Status" value="${statusFilter}">
+                                <option value="NOT_STARTED">Not Started</option><option value="IN_PROGRESS">In Progress</option><option value="ON_HOLD">On Hold</option>
+                                <option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
+                            </ui:filter>
+                            <ui:filter name="priority" label="Priority" value="${priorityFilter}">
+                                <option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="CRITICAL">Critical</option>
+                            </ui:filter>
+                        </jsp:attribute>
+                    </ui:listtools>
                 </div>
                 <div class="table-wrap">
                     <table>
@@ -70,7 +53,7 @@
                             <c:otherwise>
                                 <c:forEach var="p" items="${projects}">
                                     <tr>
-                                        <td><div class="cell-primary"><c:out value="${p.projectName}"/></div><div class="cell-secondary"><c:out value="${p.projectCode}"/></div></td>
+                                        <td><div class="table-link"><c:out value="${p.projectName}"/></div><div class="small muted"><c:out value="${p.projectCode}"/></div></td>
                                         <td><c:out value="${p.projectCategory}"/></td>
                                         <td><span class="badge badge-${fn:toLowerCase(p.status.name())}"><c:out value="${p.status.label}"/></span></td>
                                         <td><span class="badge badge-${fn:toLowerCase(p.priority.name())}"><c:out value="${p.priority.label}"/></span></td>
@@ -87,6 +70,6 @@
         </main>
     </div>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

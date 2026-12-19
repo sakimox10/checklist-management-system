@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <!DOCTYPE html>
 <html lang="en">
@@ -32,45 +33,17 @@
                     </div>
                     <div class="muted small">${totalCount} user(s)</div>
                 </div>
-                <div class="filter-bar">
-                    <form method="get" action="${pageContext.request.contextPath}/admin/users">
-                        <div class="filter-grid">
-                            <div class="filter-group">
-                                <label for="q">Search</label>
-                                <input class="form-control" type="text" id="q" name="q" placeholder="Name, email, department..." value="<c:out value='${q}'/>">
-                            </div>
-                            <div class="filter-group">
-                                <label for="role">Role</label>
-                                <select class="form-select" id="role" name="role">
-                                    <option value="">All roles</option>
-                                    <option value="ADMIN" ${roleFilter == 'ADMIN' ? 'selected' : ''}>Admin</option>
-                                    <option value="MANAGER" ${roleFilter == 'MANAGER' ? 'selected' : ''}>Manager</option>
-                                    <option value="EMPLOYEE" ${roleFilter == 'EMPLOYEE' ? 'selected' : ''}>Employee</option>
-                                    <option value="CLIENT" ${roleFilter == 'CLIENT' ? 'selected' : ''}>Client</option>
-                                </select>
-                            </div>
-                            <div class="filter-group">
-                                <label for="status">Status</label>
-                                <select class="form-select" id="status" name="status">
-                                    <option value="">All statuses</option>
-                                    <option value="active" ${statusFilter == 'active' ? 'selected' : ''}>Active</option>
-                                    <option value="inactive" ${statusFilter == 'inactive' ? 'selected' : ''}>Inactive</option>
-                                </select>
-                            </div>
-                            <div class="filter-group">
-                                <label for="sort">Sort</label>
-                                <select class="form-select" id="sort" name="sort">
-                                    <option value="newest" ${sort == 'newest' ? 'selected' : ''}>Newest first</option>
-                                    <option value="oldest" ${sort == 'oldest' ? 'selected' : ''}>Oldest first</option>
-                                    <option value="name" ${sort == 'name' ? 'selected' : ''}>Name A-Z</option>
-                                </select>
-                            </div>
-                            <div class="filter-actions">
-                                <button type="submit" class="btn btn-primary btn-sm">Apply</button>
-                                <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/admin/users">Clear</a>
-                            </div>
-                        </div>
-                    </form>
+                <div class="lt-bar">
+                    <ui:listtools action="${pageContext.request.contextPath}/admin/users" q="${q}" sort="${sort}" placeholder="Search name, email, department">
+                        <jsp:attribute name="filters">
+                            <ui:filter name="role" label="Role" value="${roleFilter}">
+                                <option value="ADMIN">Admin</option><option value="MANAGER">Manager</option><option value="EMPLOYEE">Employee</option><option value="CLIENT">Client</option>
+                            </ui:filter>
+                            <ui:filter name="status" label="Status" value="${statusFilter}">
+                                <option value="active">Active</option><option value="inactive">Inactive</option>
+                            </ui:filter>
+                        </jsp:attribute>
+                    </ui:listtools>
                 </div>
                 <div class="card-body compact">
                     <c:choose>
@@ -160,6 +133,6 @@
 </div>
 <%@ include file="/WEB-INF/views/common/confirm-modal.jspf" %>
 <%@ include file="/WEB-INF/views/common/deactivate-modal.jspf" %>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

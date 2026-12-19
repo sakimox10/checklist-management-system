@@ -39,6 +39,12 @@ public class ChecklistItem {
     private LocalDateTime updatedAt;
     private int documentCount;
     private Long managerId;
+    private final java.util.List<Long> assigneeIds = new java.util.ArrayList<>();
+    private final java.util.List<String> assigneeNames = new java.util.ArrayList<>();
+    private String clientDecision;
+    private String clientComment;
+    private String clientDecisionDoc;
+    private boolean clientDecisionStale;
 
     public Long getId() { return id; }
     public void setId(Long v) { this.id = v; }
@@ -108,6 +114,24 @@ public class ChecklistItem {
     public void setDocumentCount(int v) { this.documentCount = v; }
     public Long getManagerId() { return managerId; }
     public void setManagerId(Long v) { this.managerId = v; }
+    public void addAssignee(Long id, String name) { if (id != null && !assigneeIds.contains(id)) { assigneeIds.add(id); assigneeNames.add(name); } }
+    public java.util.List<Long> getAssigneeIds() { return assigneeIds; }
+    public java.util.List<String> getAssigneeNames() { return assigneeNames; }
+    public boolean isAssignee(Long userId) { return userId != null && assigneeIds.contains(userId); }
+    public boolean isAssigned() { return !assigneeIds.isEmpty(); }
+    /** "Asha, Ravi" style list for tables; empty when nobody holds the item. */
+    public String getAssigneeNamesText() { return String.join(", ", assigneeNames); }
+    /** Comma-separated ids, used by the assign popup to pre-tick current people. */
+    public String getAssigneeIdsCsv() { return assigneeIds.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")); }
+    public String getClientDecision() { return clientDecision; }
+    public void setClientDecision(String v) { this.clientDecision = v; }
+    public String getClientComment() { return clientComment; }
+    public void setClientComment(String v) { this.clientComment = v; }
+    public String getClientDecisionDoc() { return clientDecisionDoc; }
+    public void setClientDecisionDoc(String v) { this.clientDecisionDoc = v; }
+    /** True when a newer version was uploaded after the client's last decision (so it now waits for the client again). */
+    public boolean isClientDecisionStale() { return clientDecisionStale; }
+    public void setClientDecisionStale(boolean v) { this.clientDecisionStale = v; }
     public String getSubmittedAtText() { return fmt(submittedAt); }
     public String getReviewedAtText() { return fmt(reviewedAt); }
     public String getAssignedAtText() { return fmt(assignedAt); }

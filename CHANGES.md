@@ -1,3 +1,42 @@
+# CHANGES: version 3 (19 Dec 2026)
+
+Built on top of version 2 and the fixes from 18 Dec (Projects menu View only, "No changes detected", Add to team popup,
+employee Upload popup). Nothing was removed. Tested on a cloud test server, not on your Mac.
+
+## What changed
+1. **Several employees on one checklist item.** Manager > project > Checklist > Assign (or Change) opens a tick list of the team.
+   Any assigned person can start, upload and submit. Unticking everyone returns the item to Open. Self pick-up still works.
+2. **Automatic versions.** After the reviewer asks for changes, the next upload becomes v2, v3 ... of the same document
+   (the upload popup and item page pre-select it; "A new, separate document" is still possible). Older versions stay downloadable.
+   **Client answers:** on the client's project page each shared document has **Accept** and **Request changes** (comment required).
+   Both buttons only work after the client has opened that version. The manager sees "Client accepted" / "Client requested changes"
+   (with the comment) in the project Checklist and in a new "Client answers" section of the Review Queue, and can upload the next
+   version even on an approved item. A new version goes back to the client for a new answer.
+3. **Search, filter and sort on every list**, built once (`WEB-INF/tags/listtools.tag`, `filter.tag`, `app.css`, `app.js`) and reused:
+   a short search box, a filter icon (small popup, one dropdown per field, Apply with nothing changed does nothing, the icon shows
+   how many filters are on) and a sort icon (Newest first, Oldest first, Name A to Z, Name Z to A).
+4. **Project status:** one status button; its popup shows Not Started → In Progress → On Hold → Completed, with Cancelled aside.
+   Only the allowed next stages can be clicked, and the server enforces the same rules (also on the Edit project form).
+   Completed and Cancelled are final.
+5. **Projects page:** the Active / Archived / All tabs are gone; use the filter's **Show** dropdown (default Active).
+   The Archived Projects menu item still works and restore is unchanged.
+6. **Spacing:** content inside tabbed cards (Checklist, Team, My Work) no longer touches the card's left edge; all list toolbars
+   use the same padding as cards. Every page was checked in a real browser.
+7. **Add from template:** pick several templates at once (already-added ones are greyed out), one due date for all.
+
+## Database
+Run **one new script** on your existing database: `database/migration_v3_workflow_updates.sql`.
+It only creates 3 new tables (`checklist_item_assignees`, `client_document_views`, `client_document_feedback`) and copies each
+item's current assignee into the first one. No DROP, no DELETE; it can be run twice safely. If you forget it, the app shows a
+"Database upgrade needed" page instead of errors, and recovers by itself once the script has run (no restart).
+New installs use `schema.sql` as before (never on an existing database).
+
+## Tests (cloud test server)
+438 of 438 automated checks pass (334 existing + 104 new in `tests/test_v3_changes.py`), plus 17 real-browser checks and a
+browser sweep of every page for each role. See `tests/results/SUMMARY.md`.
+
+---------------------------------------------------------------------------------------------------
+
 # CHANGES: Checklist Management System, version 2
 
 This version continues your existing project. Nothing was rebuilt from scratch: the original servlets, DAOs, services,
@@ -116,11 +155,21 @@ A company mail server works the same way with its own host and login. Email send
 | AI suggestions (plan day 13) | **Not built**, waiting for company approval and credentials, as you instructed |
 
 ---------------------------------------------------------------------------------------------------
+### If a page says "Database upgrade needed" or "The app can't reach the database"
+The app now checks the database when it starts and on each request until everything is in place. Instead of a generic error page you get a page that says what is wrong:
+- **Database upgrade needed**: lists the missing tables or columns. Run step 4 above (`migration_v2_checklist_platform.sql`, never `schema.sql`), then reload the page. No restart needed.
+- **The app can't reach the database**: MySQL is stopped, or the password/URL in `db.properties` (or `config/local.env`) is wrong.
+
+### After updating, if a button does nothing
+Stylesheet and script links now carry a version (`app.js?v=...`) that changes each time Tomcat starts, so browsers load the new files. If you still see old behaviour once, do a hard reload (Safari: Option+Cmd+R).
+
 ## 6. Files
 
 Your shared files were first combined with the 15 fixes from the earlier code review (see the earlier review notes); those fixes are part of this copy.
 
 ### New files
+- `src/main/java/com/checklist/util/SchemaCheck.java`, `filter/SchemaGuardFilter.java`, `util/AppStartupListener.java`, `WEB-INF/views/setup-required.jsp`: setup check page and asset version
+- `tests/test_browser_deactivate.py`: real-browser test of Deactivate (Playwright)
 ```
 CHANGES.md
 config/local.env.example
@@ -158,6 +207,8 @@ tests/  (test scripts, test mail server, results)
 ```
 
 ### Changed files
+- `WEB-INF/web.xml`: setup check filter runs first
+- every JSP that loads `app.css`/`app.js`: links carry `?v=` so cached copies are replaced
 ```
 README.md, run.sh (loads config/local.env), pom.xml (adds Jakarta Mail / Angus Mail 2.0.3)
 database/schema.sql (full v2 schema for NEW installs only)

@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -27,67 +28,33 @@
             <div class="card">
                 <div class="card-header">
                     <div>
-                        <h3>${myOnly ? 'My Projects' : 'All Projects'}</h3>
-                        <p>Manage active projects. Archived projects are kept in a separate Archived Projects section.</p>
+                        <h3>${archivedFilter == 'archived' ? 'Archived Projects' : (archivedFilter == 'all' ? 'All Projects' : (myOnly ? 'My Projects' : 'Projects'))}</h3>
+                        <p>${archivedFilter == 'archived' ? 'Archived projects keep all their data and can be restored.' : 'Use the filter to show active, archived or all projects.'}</p>
                     </div>
                     <div class="muted small">${fn:length(projects)} project(s)</div>
                 </div>
-                <div class="card-body" style="padding-bottom:0;">
-                    <div class="row-actions" style="gap:8px; flex-wrap:wrap; margin-bottom:4px;">
-                        <a class="btn ${archivedFilter == 'active' ? 'btn-primary' : 'btn-secondary'} btn-sm" href="${pageContext.request.contextPath}/manager/projects?scope=${myOnly ? 'my' : 'all'}&archived=active">Active Projects</a>
-                        <a class="btn ${archivedFilter == 'archived' ? 'btn-primary' : 'btn-secondary'} btn-sm" href="${pageContext.request.contextPath}/manager/projects?scope=${myOnly ? 'my' : 'all'}&archived=archived">Archived Projects</a>
-                        <a class="btn ${archivedFilter == 'all' ? 'btn-primary' : 'btn-secondary'} btn-sm" href="${pageContext.request.contextPath}/manager/projects?scope=${myOnly ? 'my' : 'all'}&archived=all">All Projects</a>
-                    </div>
-                </div>
-                <div class="filter-bar">
-                    <form method="get" action="${pageContext.request.contextPath}/manager/projects">
-                        <input type="hidden" name="scope" value="${myOnly ? 'my' : 'all'}">
-                        <input type="hidden" name="archived" value="${empty archivedFilter ? 'active' : archivedFilter}">
-                        <div class="filter-grid">
-                            <div class="filter-group">
-                                <label for="q">Search</label>
-                                <input class="form-control" type="text" id="q" name="q" value="<c:out value='${q}'/>" placeholder="Name, code, client">
-                            </div>
-                            <div class="filter-group">
-                                <label for="status">Status</label>
-                                <select class="form-select" id="status" name="status">
-                                    <option value="">All statuses</option>
-                                    <c:forEach var="s" items="${statuses}">
-                                        <option value="${s.name()}" ${statusFilter == s.name() ? 'selected' : ''}>${s.label}</option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="filter-group">
-                                <label for="priority">Priority</label>
-                                <select class="form-select" id="priority" name="priority">
-                                    <option value="">All priorities</option>
-                                    <c:forEach var="p" items="${priorities}">
-                                        <option value="${p.name()}" ${priorityFilter == p.name() ? 'selected' : ''}>${p.label}</option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="filter-group">
-                                <label for="deadlineFrom">Deadline from</label>
-                                <input class="form-control" type="date" id="deadlineFrom" name="deadlineFrom" value="<c:out value='${deadlineFrom}'/>">
-                            </div>
-                            <div class="filter-group">
-                                <label for="deadlineTo">Deadline to</label>
-                                <input class="form-control" type="date" id="deadlineTo" name="deadlineTo" value="<c:out value='${deadlineTo}'/>">
-                            </div>
-                            <div class="filter-group">
-                                <label for="sort">Sort</label>
-                                <select class="form-select" id="sort" name="sort">
-                                    <option value="newest" ${sort == 'newest' ? 'selected' : ''}>Newest</option>
-                                    <option value="oldest" ${sort == 'oldest' ? 'selected' : ''}>Oldest</option>
-                                    <option value="deadline" ${sort == 'deadline' ? 'selected' : ''}>Deadline</option>
-                                </select>
-                            </div>
-                            <div class="filter-actions">
-                                <button type="submit" class="btn btn-primary btn-sm">Apply</button>
-                                <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/manager/projects?scope=${myOnly ? 'my' : 'all'}&archived=${empty archivedFilter ? 'active' : archivedFilter}">Clear</a>
-                            </div>
-                        </div>
-                    </form>
+                <div class="lt-bar">
+                    <ui:listtools action="${pageContext.request.contextPath}/manager/projects" q="${q}" sort="${sort}" placeholder="Search name, code or client" nameLabel="Name">
+                        <jsp:attribute name="hidden">
+                            <c:if test="${myOnly}"><input type="hidden" name="scope" value="my"></c:if>
+                            <c:if test="${not empty deadlineFrom}"><input type="hidden" name="deadlineFrom" value="<c:out value='${deadlineFrom}'/>"></c:if>
+                            <c:if test="${not empty deadlineTo}"><input type="hidden" name="deadlineTo" value="<c:out value='${deadlineTo}'/>"></c:if>
+                        </jsp:attribute>
+                        <jsp:attribute name="filters">
+                            <ui:filter name="archived" label="Show" value="${archivedFilter}" defaultValue="active" noAll="true">
+                                <option value="active">Active</option><option value="archived">Archived</option><option value="all">All</option>
+                            </ui:filter>
+                            <ui:filter name="status" label="Status" value="${statusFilter}">
+                                <c:forEach var="st" items="${statuses}"><option value="${st.name()}">${st.label}</option></c:forEach>
+                            </ui:filter>
+                            <ui:filter name="priority" label="Priority" value="${priorityFilter}">
+                                <c:forEach var="pr" items="${priorities}"><option value="${pr.name()}">${pr.label}</option></c:forEach>
+                            </ui:filter>
+                            <ui:filter name="client" label="Client" value="${clientFilter}">
+                                <c:forEach var="cn" items="${clientNames}"><option value="<c:out value='${cn}'/>"><c:out value="${cn}"/></option></c:forEach>
+                            </ui:filter>
+                        </jsp:attribute>
+                    </ui:listtools>
                 </div>
                 <div class="card-body compact">
                     <c:choose>
@@ -153,17 +120,14 @@
                                                     <td><c:out value="${p.archivedAt}"/></td>
                                                     <td><c:out value="${empty p.archivedByName ? '-' : p.archivedByName}"/></td>
                                                     <td>
-                                                        <div class="row-actions">
-                                                            <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/manager/projects/${p.id}">View</a>
-                                                            <c:if test="${sessionScope.authUser.role.name() == 'ADMIN' || sessionScope.authUser.id == p.managerId}">
-                                                                <form method="post" action="${pageContext.request.contextPath}/manager/projects/${p.id}/restore" style="display:inline;">
-                                                                    <input type="hidden" name="_csrf" value="${csrfToken}">
-                                                                    <input type="hidden" name="returnTo" value="/manager/projects?scope=${myOnly ? 'my' : 'all'}&archived=archived">
-                                                                    <button type="submit" class="btn btn-primary btn-sm"
-                                                                            data-confirm="Restore this archived project to the active project list? Status and all project data remain unchanged."
-                                                                            data-confirm-title="Restore project" data-confirm-label="Restore" data-confirm-danger="false">Restore</button>
-                                                                </form>
-                                                            </c:if>
+                                                        <div class="action-menu" data-action-menu>
+                                                            <button type="button" class="kebab-btn" aria-haspopup="true" aria-expanded="false" aria-label="Actions for <c:out value='${p.projectName}'/>" data-action-menu-toggle>
+                                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                                                            </button>
+                                                            <div class="action-menu-list" role="menu">
+                                                            <a role="menuitem" href="${pageContext.request.contextPath}/manager/projects/${p.id}">View</a>
+                                                            
+                                                        </div>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -183,31 +147,14 @@
                                                     <td><c:out value="${p.deadline}"/></td>
                                                     <td><c:out value="${p.updatedAt}"/></td>
                                                     <td>
-                                                        <div class="row-actions">
-                                                            <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/manager/projects/${p.id}">View</a>
-                                                            <c:if test="${sessionScope.authUser.role.name() == 'ADMIN' || sessionScope.authUser.id == p.managerId}">
-                                                                <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/manager/projects/${p.id}/edit">Edit</a>
-                                                                <c:choose>
-                                                                    <c:when test="${!p.archived}">
-                                                                        <form method="post" action="${pageContext.request.contextPath}/manager/projects/${p.id}/archive" style="display:inline;">
-                                                                            <input type="hidden" name="_csrf" value="${csrfToken}">
-                                                                            <input type="hidden" name="returnTo" value="/manager/projects?scope=${myOnly ? 'my' : 'all'}&archived=${empty archivedFilter ? 'active' : archivedFilter}">
-                                                                            <button type="submit" class="btn btn-danger btn-sm"
-                                                                                    data-confirm="Archive this project? It will move to the Archived Projects section (no data will be deleted)."
-                                                                                    data-confirm-title="Archive project" data-confirm-label="Archive" data-confirm-danger="true">Archive</button>
-                                                                        </form>
-                                                                    </c:when>
-                                                                    <c:otherwise>
-                                                                        <form method="post" action="${pageContext.request.contextPath}/manager/projects/${p.id}/restore" style="display:inline;">
-                                                                            <input type="hidden" name="_csrf" value="${csrfToken}">
-                                                                            <input type="hidden" name="returnTo" value="/manager/projects?scope=${myOnly ? 'my' : 'all'}&archived=${empty archivedFilter ? 'active' : archivedFilter}">
-                                                                            <button type="submit" class="btn btn-secondary btn-sm"
-                                                                                    data-confirm="Restore this archived project to the active project list?"
-                                                                                    data-confirm-title="Restore project" data-confirm-label="Restore" data-confirm-danger="false">Restore</button>
-                                                                        </form>
-                                                                    </c:otherwise>
-                                                                </c:choose>
-                                                            </c:if>
+                                                        <div class="action-menu" data-action-menu>
+                                                            <button type="button" class="kebab-btn" aria-haspopup="true" aria-expanded="false" aria-label="Actions for <c:out value='${p.projectName}'/>" data-action-menu-toggle>
+                                                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>
+                                                            </button>
+                                                            <div class="action-menu-list" role="menu">
+                                                            <a role="menuitem" href="${pageContext.request.contextPath}/manager/projects/${p.id}">View</a>
+                                                            
+                                                        </div>
                                                         </div>
                                                     </td>
                                                 </tr>
@@ -220,11 +167,11 @@
                         </c:otherwise>
                     </c:choose>
                 </div>
-                <div class="table-meta"><span>Showing ${fn:length(projects)} project(s)</span><span class="muted">${archivedFilter == 'archived' ? 'Archived Projects section (separate view). Restore preserves project status and all related records.' : 'Use the Archived Projects tab to view/restore archived projects.'}</span></div>
+                <div class="table-meta"><span>Showing ${fn:length(projects)} project(s)</span><span class="muted">${archivedFilter == 'archived' ? 'Archived Projects section (separate view). Restore preserves project status and all related records.' : 'Use the filter (Show: Archived) or Archived Projects in the menu to see archived projects.'}</span></div>
             </div>
         </main></main>
     </div>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

@@ -12,7 +12,9 @@ import static com.checklist.dao.JdbcHelper.*;
 /** Document metadata and versions. File bytes live outside the web app; see DocumentService. */
 public class DocumentDao {
 
-    private static final String DOC_SELECT = "SELECT d.*, u.full_name AS creator_name, i.title AS item_title, p.project_code, p.project_name " +
+    private static final String DOC_SELECT = "SELECT d.*, u.full_name AS creator_name, i.title AS item_title, p.project_code, p.project_name, p.manager_id, " +
+            "(SELECT CONCAT(f.decision, CHAR(31 USING utf8mb4), f.version_no, CHAR(31 USING utf8mb4), DATE_FORMAT(f.created_at, '%d %b %Y, %H:%i'), CHAR(31 USING utf8mb4), COALESCE(f.comment, '')) " +
+            "   FROM client_document_feedback f WHERE f.document_id = d.id ORDER BY f.created_at DESC, f.id DESC LIMIT 1) AS client_feedback " +
             "FROM checklist_documents d JOIN users u ON u.id = d.created_by JOIN project_checklist_items i ON i.id = d.item_id " +
             "JOIN projects p ON p.id = d.project_id ";
 
@@ -35,6 +37,16 @@ public class DocumentDao {
         d.setItemTitle(rs.getString("item_title"));
         d.setProjectCode(rs.getString("project_code"));
         d.setProjectName(rs.getString("project_name"));
+        String cf = rs.getString("client_feedback");
+        if (cf != null) {
+            String[] f = cf.split("\u001f", 4);
+            if (f.length == 4) {
+                d.setClientDecision(f[0]);
+                d.setClientDecisionVersion(Integer.parseInt(f[1]));
+                d.setClientDecisionAt(f[2]);
+                d.setClientComment(f[3].isEmpty() ? null : f[3]);
+            }
+        }
         return d;
     }
 
@@ -152,5 +164,55 @@ public class DocumentDao {
 
     public void setClientVisible(long documentId, boolean visible) {
         JdbcHelper.update("UPDATE checklist_documents SET client_visible=? WHERE id=?", visible, documentId);
+    }
+
+    // ---------- client review of shared documents ----------
+
+    /** Remembers that the client opened this version (first time only). */
+    public void recordClientView(long documentId, int versionNo, long clientUserId) {
+        JdbcHelper.update("INSERT IGNORE INTO client_document_views (document_id, version_no, client_user_id) VALUES (?,?,?)", documentId, versionNo, clientUserId);
+    }
+
+    public boolean clientViewed(long documentId, int versionNo, long clientUserId) {
+        return count("SELECT COUNT(*) FROM client_document_views WHERE document_id=? AND version_no=? AND client_user_id=?", documentId, versionNo, clientUserId) > 0;
+    }
+
+    /** Ids of the documents whose current version this client has opened. */
+    public java.util.Set<Long> viewedCurrent(long projectId, long clientUserId) {
+        return new java.util.HashSet<>(list("SELECT v.document_id FROM client_document_views v JOIN checklist_documents d ON d.id = v.document_id " +
+                "WHERE d.project_id = ? AND v.client_user_id = ? AND v.version_no = d.current_version", rs -> rs.getLong(1), projectId, clientUserId));
+    }
+
+    /** Records the client's answer for one version. Returns false if this version already has an answer. */
+    public boolean addClientFeedback(long documentId, int versionNo, long clientUserId, String decision, String comment) {
+        try (Connection c = DbUtil.getConnection()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = c.prepareStatement("SELECT current_version FROM checklist_documents WHERE id=? FOR UPDATE")) {
+                    ps.setLong(1, documentId);
+                    try (ResultSet rs = ps.executeQuery()) { if (!rs.next() || rs.getInt(1) != versionNo) { c.rollback(); return false; } }
+                }
+                try (PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM client_document_feedback WHERE document_id=? AND version_no=?")) {
+                    ps.setLong(1, documentId); ps.setInt(2, versionNo);
+                    try (ResultSet rs = ps.executeQuery()) { rs.next(); if (rs.getInt(1) > 0) { c.rollback(); return false; } }
+                }
+                try (PreparedStatement ps = c.prepareStatement("INSERT INTO client_document_feedback (document_id, version_no, client_user_id, decision, comment) VALUES (?,?,?,?,?)")) {
+                    ps.setLong(1, documentId); ps.setInt(2, versionNo); ps.setLong(3, clientUserId); ps.setString(4, decision); ps.setString(5, comment);
+                    ps.executeUpdate();
+                }
+                c.commit();
+                return true;
+            } catch (SQLException e) { c.rollback(); throw e; }
+            finally { c.setAutoCommit(true); }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to save the client's answer: " + e.getMessage(), e);
+        }
+    }
+
+    /** Shared documents with a client answer, newest first (all projects for an admin when managerId is null). */
+    public List<ChecklistDocument> withClientFeedback(Long managerId) {
+        List<ChecklistDocument> l = list(DOC_SELECT + "WHERE p.is_archived = 0 AND EXISTS (SELECT 1 FROM client_document_feedback f WHERE f.document_id = d.id)" +
+                (managerId == null ? "" : " AND p.manager_id = " + managerId.longValue()) + " ORDER BY d.updated_at DESC, d.id DESC LIMIT 200", this::mapDoc);
+        return l;
     }
 }

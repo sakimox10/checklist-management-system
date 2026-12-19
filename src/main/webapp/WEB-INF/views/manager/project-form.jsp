@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -166,13 +167,15 @@
                                 </div>
                                 <div class="form-group">
                                     <label class="form-label" for="status">Project status <span class="req">*</span></label>
+                                    <c:set var="nextNames" value="${empty savedStatus ? '' : savedStatus.nextNames}"/>
                                     <select class="form-select" id="status" name="status" required data-required>
-                                        <option value="NOT_STARTED" ${form.status == 'NOT_STARTED' || empty form.status ? 'selected' : ''}>Not Started</option>
-                                        <option value="IN_PROGRESS" ${form.status == 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
-                                        <option value="ON_HOLD" ${form.status == 'ON_HOLD' ? 'selected' : ''}>On Hold</option>
-                                        <option value="COMPLETED" ${form.status == 'COMPLETED' ? 'selected' : ''}>Completed</option>
-                                        <option value="CANCELLED" ${form.status == 'CANCELLED' ? 'selected' : ''}>Cancelled</option>
+                                        <c:forEach var="st" items="NOT_STARTED:Not Started,IN_PROGRESS:In Progress,ON_HOLD:On Hold,COMPLETED:Completed,CANCELLED:Cancelled">
+                                            <c:set var="stName" value="${fn:substringBefore(st, ':')}"/>
+                                            <c:set var="stLocked" value="${mode == 'edit' && not empty savedStatus && savedStatus.name() != stName && !fn:contains(nextNames, stName)}"/>
+                                            <option value="${stName}" ${form.status == stName || (empty form.status && stName == 'NOT_STARTED') ? 'selected' : ''} ${stLocked ? 'disabled' : ''}>${fn:substringAfter(st, ':')}</option>
+                                        </c:forEach>
                                     </select>
+                                    <c:if test="${mode == 'edit' && not empty savedStatus}"><div class="form-hint">${savedStatus.finalStatus ? 'This project is '.concat(savedStatus.label).concat(', which is final.') : 'Only the next allowed stages can be picked.'}</div></c:if>
                                     <div class="field-error"></div>
                                 </div>
                             </div>
@@ -188,6 +191,6 @@
         </main>
     </div>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

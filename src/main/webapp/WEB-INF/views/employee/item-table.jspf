@@ -1,4 +1,5 @@
-<%-- Expects page variables: rows (list of ChecklistItem), emptyText, showClaim (boolean), showProject (boolean). --%>
+<%-- Expects page variables: rows (list of ChecklistItem), emptyText, showClaim (boolean), showProject (boolean).
+     Optional request attribute uploadableIds (set of item ids): those rows get an Upload button that opens #uploadModal. --%>
 <c:choose>
     <c:when test="${empty rows}"><div class="empty-state"><p><c:out value="${emptyText}"/></p></div></c:when>
     <c:otherwise>
@@ -6,16 +7,20 @@
             <thead><tr><th>Item</th><c:if test="${showProject}"><th>Project</th></c:if><th>Status</th><th>Priority</th><th>Due</th><c:if test="${showClaim}"><th></th></c:if></tr></thead>
             <tbody>
             <c:forEach var="it" items="${rows}">
-                <tr>
+                <tr data-lt-name="${fn:escapeXml(it.title)}" data-lt-date="${it.createdAt}" data-lt-status="${it.status.name()}" data-lt-project="${it.projectId}"
+                    data-lt-priority="${it.priority.name()}" data-lt-due="${it.overdue ? 'overdue' : (it.dueSoon ? 'week' : (empty it.dueDate ? 'none' : 'later'))}"
+                    data-lt-mine="${it.isAssignee(sessionScope.authUser.id) ? 'yes' : 'no'}">
                     <td><div class="small muted"><c:out value="${it.section}"/></div><a href="${pageContext.request.contextPath}/checklist/items/${it.id}"><c:out value="${it.title}"/></a>
                         <c:if test="${it.evidenceRequired}"><span class="small muted"> &middot; evidence required</span></c:if></td>
                     <c:if test="${showProject}"><td><a href="${pageContext.request.contextPath}/employee/projects/${it.projectId}"><c:out value="${it.projectCode}"/></a><div class="small muted"><c:out value="${it.projectName}"/></div></td></c:if>
                     <td><span class="badge st-${it.statusCss}"><c:out value="${it.status.label}"/></span>
-                        <c:if test="${not empty it.assignedToName && !showClaim}"><div class="small muted"><c:out value="${it.assignedToName}"/></div></c:if></td>
+                        <c:if test="${not empty it.assigneeIds && !showClaim}"><div class="small muted"><c:out value="${it.assigneeNamesText}"/></div></c:if></td>
                     <td><span class="badge badge-${fn:toLowerCase(it.priority.name())}"><c:out value="${it.priority.label}"/></span></td>
                     <td class="${it.overdue ? 'text-danger' : ''}"><c:out value="${it.dueDateText}"/><c:if test="${it.overdue}"> &middot; overdue</c:if></td>
                     <c:if test="${showClaim}"><td>
-                        <c:if test="${it.status.name() == 'OPEN' && empty it.assignedTo}">
+                        <c:if test="${not empty uploadableIds && uploadableIds.contains(it.id)}">
+                        <button type="button" class="btn btn-secondary btn-sm" data-upload-open="${it.id}" data-item-title="${fn:escapeXml(it.title)}">Upload</button></c:if>
+                        <c:if test="${it.status.name() == 'OPEN' && empty it.assigneeIds}">
                         <form method="post" action="${pageContext.request.contextPath}/checklist/items/${it.id}/claim">
                             <input type="hidden" name="_csrf" value="${csrfToken}">
                             <input type="hidden" name="returnTo" value="${claimReturn}">

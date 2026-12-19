@@ -1,6 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -48,27 +49,53 @@
             <%@ include file="/WEB-INF/views/common/messages.jspf" %>
 
             <div class="card" style="margin-bottom:20px;">
-                <div class="card-header">
+                <div class="card-header" style="align-items:center;">
                     <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                        <span class="badge badge-${fn:toLowerCase(project.status.name())}"><c:out value="${project.status.label}"/></span>
+                        <c:choose>
+                            <c:when test="${canManage && !project.archived && !project.status.finalStatus}">
+                                <span class="status-anchor">
+                                    <button type="button" class="badge badge-${fn:toLowerCase(project.status.name())} status-btn" data-status-open aria-controls="statusPop" aria-expanded="false"
+                                            title="Change project status"><c:out value="${project.status.label}"/></button>
+                                    <div class="status-pop" id="statusPop" role="dialog" aria-label="Change project status" hidden>
+                                        <div class="lt-pop-head">Move project to</div>
+                                        <div class="stage-flow">
+                                            <c:forEach var="stg" items="NOT_STARTED:Not Started,IN_PROGRESS:In Progress,ON_HOLD:On Hold,COMPLETED:Completed" varStatus="vs">
+                                                <c:set var="stName" value="${fn:substringBefore(stg, ':')}"/>
+                                                <c:if test="${!vs.first}"><span class="stage-arrow" aria-hidden="true">&rarr;</span></c:if>
+                                                <form method="post" action="${pageContext.request.contextPath}/manager/projects/${project.id}/status?status=${stName}">
+                                                    <input type="hidden" name="_csrf" value="${csrfToken}">
+                                                    <input type="hidden" name="returnTo" value="/manager/projects/${project.id}">
+                                                    <button type="submit" class="stage ${project.status.name() == stName ? 'is-current' : ''}"
+                                                            ${project.status.name() == stName || !fn:contains(project.status.nextNames, stName) ? 'disabled' : ''}
+                                                            <c:if test="${stName == 'COMPLETED'}">data-confirm="Mark this project as Completed? Completed is final, so its status can't be changed afterwards." data-confirm-title="Complete project" data-confirm-label="Mark completed"</c:if>
+                                                    >${fn:substringAfter(stg, ':')}</button>
+                                                </form>
+                                            </c:forEach>
+                                        </div>
+                                        <div class="stage-side">
+                                            <span class="small">or</span>
+                                            <form method="post" action="${pageContext.request.contextPath}/manager/projects/${project.id}/status?status=CANCELLED">
+                                                <input type="hidden" name="_csrf" value="${csrfToken}">
+                                                <input type="hidden" name="returnTo" value="/manager/projects/${project.id}">
+                                                <button type="submit" class="stage stage-danger" ${fn:contains(project.status.nextNames, 'CANCELLED') ? '' : 'disabled'}
+                                                        data-confirm="Cancel this project? Cancelled is final, so its status can't be changed afterwards." data-confirm-title="Cancel project"
+                                                        data-confirm-label="Cancel project" data-confirm-danger="true">Cancelled</button>
+                                            </form>
+                                        </div>
+                                        <p class="stage-note">Only the next allowed stages can be clicked. Completed and Cancelled are final.</p>
+                                    </div>
+                                </span>
+                            </c:when>
+                            <c:otherwise>
+                                <span class="badge badge-${fn:toLowerCase(project.status.name())}" title="${project.status.finalStatus ? 'Final status' : ''}"><c:out value="${project.status.label}"/></span>
+                            </c:otherwise>
+                        </c:choose>
                         <span class="badge badge-${fn:toLowerCase(project.priority.name())}"><c:out value="${project.priority.label}"/> priority</span>
                         <c:if test="${project.archived}"><span class="badge badge-inactive">Archived</span></c:if>
                     </div>
-                    <div>
-                        <form method="post" action="${pageContext.request.contextPath}/manager/projects/${project.id}/status" class="flex items-center gap-8 wrap">
-                            <input type="hidden" name="_csrf" value="${csrfToken}">
-                            <input type="hidden" name="returnTo" value="/manager/projects/${project.id}">
-                            <label class="small muted" for="statusQuick" style="font-weight:600;">Change status</label>
-                            <select class="form-select" id="statusQuick" name="status" style="width:auto; min-height:38px; padding:8px 12px;">
-                                <option value="NOT_STARTED" ${project.status.name() == 'NOT_STARTED' ? 'selected' : ''}>Not Started</option>
-                                <option value="IN_PROGRESS" ${project.status.name() == 'IN_PROGRESS' ? 'selected' : ''}>In Progress</option>
-                                <option value="ON_HOLD" ${project.status.name() == 'ON_HOLD' ? 'selected' : ''}>On Hold</option>
-                                <option value="COMPLETED" ${project.status.name() == 'COMPLETED' ? 'selected' : ''}>Completed</option>
-                                <option value="CANCELLED" ${project.status.name() == 'CANCELLED' ? 'selected' : ''}>Cancelled</option>
-                            </select>
-                            <button type="submit" class="btn btn-secondary btn-sm">Update status</button>
-                        </form>
-                    </div>
+                    <c:if test="${canManage && !project.archived}">
+                        <span class="small muted">${project.status.finalStatus ? 'This status is final.' : 'Click the status to move the project to its next stage.'}</span>
+                    </c:if>
                 </div>
             </div>
 
@@ -129,16 +156,9 @@
                     </div>
                     <c:if test="${canManage && !project.archived}">
                         <div class="checklist-tools">
-                            <form method="post" action="${pageContext.request.contextPath}/checklist/projects/${project.id}/apply-template" class="flex items-center gap-8 wrap">
-                                <input type="hidden" name="_csrf" value="${csrfToken}">
-                                <label class="small muted" for="templateSelect" style="font-weight:600;">Add from template</label>
-                                <select class="form-select" id="templateSelect" name="templateId" style="width:auto; min-width:240px; min-height:38px; padding:8px 12px;">
-                                    <c:forEach var="t" items="${templates}"><option value="${t.id}"><c:out value="${t.name}"/> (${t.itemCount} steps)</option></c:forEach>
-                                </select>
-                                <label class="small muted" for="tplDue">Due</label>
-                                <input class="form-control" type="date" id="tplDue" name="dueDate" style="width:auto; min-height:38px; padding:8px 12px;">
-                                <button type="submit" class="btn btn-primary btn-sm" ${empty templates ? 'disabled' : ''}>Apply template</button>
-                            </form>
+                            <div class="add-item-row">
+                                <button type="button" class="btn btn-primary btn-sm" data-template-open="1" ${empty templates ? 'disabled title="No active templates yet"' : ''}>Add from template</button>
+                            </div>
                             <details class="add-item">
                                 <summary class="btn btn-secondary btn-sm">Add a custom item</summary>
                                 <form method="post" action="${pageContext.request.contextPath}/checklist/projects/${project.id}/items" style="margin-top:14px;">
@@ -167,30 +187,46 @@
                             <div class="empty-state"><h4>No checklist yet</h4><p>Apply a template or add custom items to build this project's checklist.</p></div>
                         </c:when>
                         <c:otherwise>
-                            <div class="table-wrap"><table>
-                                <thead><tr><th>Item</th><th>Status</th><th>Assigned to</th><th>Due</th><th>Docs</th><c:if test="${canManage && !project.archived}"><th>Assign</th><th>Order</th></c:if></tr></thead>
+                            <ui:listtools target="#checklistTable" placeholder="Search checklist items" nameLabel="Title">
+                                <jsp:attribute name="filters">
+                                    <ui:filter name="status" label="Status">
+                                        <c:forEach var="cs" items="${checklistStatuses}"><option value="${cs.name()}"><c:out value="${cs.label}"/></option></c:forEach>
+                                    </ui:filter>
+                                    <ui:filter name="assignee" label="Assignee">
+                                        <option value="none">Nobody yet</option>
+                                        <c:forEach var="mb" items="${members}"><option value="${mb.id}"><c:out value="${mb.fullName}"/></option></c:forEach>
+                                    </ui:filter>
+                                    <ui:filter name="priority" label="Priority">
+                                        <option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="CRITICAL">Critical</option>
+                                    </ui:filter>
+                                    <ui:filter name="client" label="Client">
+                                        <option value="waiting">New version sent</option><option value="ACCEPTED">Accepted</option><option value="CHANGES_REQUESTED">Changes requested</option>
+                                    </ui:filter>
+                                </jsp:attribute>
+                            </ui:listtools>
+                            <div class="table-wrap" id="checklistTable"><table>
+                                <thead><tr><th>Item</th><th>Status</th><th>Assigned to</th><th>Due</th><th>Docs</th><th>Client</th><c:if test="${canManage && !project.archived}"><th>Assign</th><th>Order</th></c:if></tr></thead>
                                 <tbody>
                                 <c:forEach var="it" items="${checklistItems}">
-                                    <tr>
+                                    <tr data-lt-name="${fn:escapeXml(it.title)}" data-lt-date="${it.createdAt}" data-lt-status="${it.status.name()}"
+                                        data-lt-assignee="${empty it.assigneeIds ? 'none' : fn:replace(it.assigneeIdsCsv, ',', '|')}" data-lt-priority="${it.priority.name()}"
+                                        data-lt-client="${empty it.clientDecision ? '' : (it.clientDecisionStale ? 'waiting' : it.clientDecision)}">
                                         <td><div class="small muted"><c:out value="${it.section}"/></div>
                                             <a href="${pageContext.request.contextPath}/checklist/items/${it.id}"><c:out value="${it.title}"/></a>
                                             <c:if test="${it.evidenceRequired}"><span class="small muted"> &middot; evidence required</span></c:if>
                                             <c:if test="${!it.clientVisible}"><span class="small muted"> &middot; internal</span></c:if></td>
                                         <td><span class="badge st-${it.statusCss}"><c:out value="${it.status.label}"/></span></td>
-                                        <td><c:out value="${empty it.assignedToName ? '—' : it.assignedToName}"/><c:if test="${it.allocationMode == 'SELF'}"><div class="small muted">picked up</div></c:if></td>
+                                        <td><c:choose><c:when test="${empty it.assigneeNames}">&mdash;</c:when><c:otherwise>
+                                            <div class="assignee-list"><c:forEach var="an" items="${it.assigneeNames}"><span><c:out value="${an}"/></span></c:forEach></div></c:otherwise></c:choose>
+                                            <c:if test="${it.allocationMode == 'SELF'}"><div class="small muted">picked up</div></c:if></td>
                                         <td class="${it.overdue ? 'text-danger' : ''}"><c:out value="${it.dueDateText}"/></td>
                                         <td>${it.documentCount}</td>
+                                        <td><%@ include file="/WEB-INF/views/checklist/client-decision.jspf" %></td>
                                         <c:if test="${canManage && !project.archived}">
                                             <td>
                                                 <c:if test="${!it.status.closed && !it.status.inReview}">
-                                                <form method="post" action="${pageContext.request.contextPath}/checklist/items/${it.id}/assign" class="flex items-center gap-8">
-                                                    <input type="hidden" name="_csrf" value="${csrfToken}">
-                                                    <input type="hidden" name="returnTo" value="/manager/projects/${project.id}#checklist">
-                                                    <select class="form-select" name="userId" aria-label="Assign ${it.title}" style="width:auto; min-height:34px; padding:6px 10px;">
-                                                        <c:forEach var="mb" items="${members}"><option value="${mb.id}" ${mb.id == it.assignedTo ? 'selected' : ''}><c:out value="${mb.fullName}"/></option></c:forEach>
-                                                    </select>
-                                                    <button type="submit" class="btn btn-secondary btn-sm" ${empty members ? 'disabled' : ''}>${empty it.assignedTo ? 'Assign' : 'Reassign'}</button>
-                                                </form>
+                                                    <button type="button" class="btn btn-secondary btn-sm" data-assign-open="${it.id}" data-picked="${it.assigneeIdsCsv}"
+                                                            data-item-title="${fn:escapeXml(it.title)}" ${empty members ? 'disabled title="Add people on the Team tab first"' : ''}>${empty it.assigneeIds ? 'Assign' : 'Change'}</button>
                                                 </c:if>
                                             </td>
                                             <td class="nowrap">
@@ -209,16 +245,9 @@
                 <div class="tab-panel" data-tab-panel="team" id="team">
                     <p class="small muted" style="margin-top:0;">Only employees on the team can see this project and work on its checklist.</p>
                     <c:if test="${canManage && !project.archived}">
-                        <form method="post" action="${pageContext.request.contextPath}/manager/projects/${project.id}/members" class="flex items-center gap-8 wrap" style="margin-bottom:16px;">
-                            <input type="hidden" name="_csrf" value="${csrfToken}">
-                            <label class="small muted" for="memberSelect" style="font-weight:600;">Add employee</label>
-                            <select class="form-select" id="memberSelect" name="userId" style="width:auto; min-width:260px; min-height:38px; padding:8px 12px;">
-                                <c:forEach var="e" items="${eligibleMembers}">
-                                    <option value="${e.id}"><c:out value="${e.fullName}"/><c:if test="${not empty e.employeeId}"> (<c:out value="${e.employeeId}"/>)</c:if> &middot; <c:out value="${e.department}"/></option>
-                                </c:forEach>
-                            </select>
-                            <button type="submit" class="btn btn-primary btn-sm" ${empty eligibleMembers ? 'disabled' : ''}>Add to team</button>
-                        </form>
+                        <div style="margin-bottom:16px;">
+                            <button type="button" class="btn btn-primary btn-sm" data-team-picker-open="1">Add to team</button>
+                        </div>
                     </c:if>
                     <c:choose>
                         <c:when test="${empty members}">
@@ -283,7 +312,78 @@
         </main>
     </div>
 </div>
+<c:if test="${canManage && !project.archived}">
+<div class="modal-overlay" id="teamPickerModal" aria-hidden="true">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="teamPickerTitle">
+        <h3 id="teamPickerTitle">Add to team</h3>
+        <p>Pick the employees to add to <c:out value="${project.projectName}"/>. People already on this team are greyed out.</p>
+        <form method="post" action="${pageContext.request.contextPath}/manager/projects/${project.id}/members" id="teamPickerForm">
+            <input type="hidden" name="_csrf" value="${csrfToken}">
+            <c:choose>
+                <c:when test="${empty allEmployees}">
+                    <div class="empty-state" style="margin-top:16px;"><h4>No active employees</h4><p>Ask an admin to add employees first.</p></div>
+                </c:when>
+                <c:otherwise>
+                    <ul class="picker-list">
+                        <c:forEach var="e" items="${allEmployees}">
+                            <c:set var="onTeam" value="${memberIds.contains(e.id)}"/>
+                            <li>
+                                <label class="picker-row ${onTeam ? 'is-locked' : ''}">
+                                    <input type="checkbox" class="picker-check" name="userId" value="${e.id}" ${onTeam ? 'disabled' : ''}>
+                                    <span class="picker-circle" aria-hidden="true"></span>
+                                    <span class="picker-info">
+                                        <span class="picker-name"><c:out value="${e.fullName}"/></span>
+                                        <span class="small muted"><c:out value="${empty e.employeeId ? '—' : e.employeeId}"/> &middot; <c:out value="${empty e.department ? '—' : e.department}"/></span>
+                                    </span>
+                                    <c:if test="${onTeam}"><span class="badge badge-inactive">On team</span></c:if>
+                                </label>
+                            </li>
+                        </c:forEach>
+                    </ul>
+                </c:otherwise>
+            </c:choose>
+            <div class="modal-actions" style="align-items:center;">
+                <span class="small muted" id="teamPickerCount" style="margin-right:auto;">No one selected</span>
+                <button type="button" class="btn btn-secondary" data-team-picker-close="1">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="teamPickerSubmit" disabled>Add</button>
+            </div>
+        </form>
+    </div>
+</div>
+</c:if>
+<c:if test="${canManage && !project.archived}">
+<c:set var="assignReturn" value="/manager/projects/${project.id}#checklist"/>
+<%@ include file="/WEB-INF/views/checklist/assign-modal.jspf" %>
+<div class="modal-overlay" id="templateModal" aria-hidden="true">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="templateModalTitle">
+        <h3 id="templateModalTitle">Add from template</h3>
+        <p>Pick one or more templates. Their steps are added to this checklist together. Templates already added are greyed out.</p>
+        <form method="post" action="${pageContext.request.contextPath}/checklist/projects/${project.id}/apply-template">
+            <input type="hidden" name="_csrf" value="${csrfToken}">
+            <ul class="picker-list">
+                <c:forEach var="t" items="${templates}">
+                    <c:set var="tplUsed" value="${appliedTemplateIds.contains(t.id)}"/>
+                    <li><label class="picker-row ${tplUsed ? 'is-locked' : ''}">
+                        <input type="checkbox" class="picker-check" name="templateId" value="${t.id}" ${tplUsed ? 'disabled data-locked' : ''}>
+                        <span class="picker-circle" aria-hidden="true"></span>
+                        <span class="picker-info"><span class="picker-name"><c:out value="${t.name}"/></span>
+                            <span class="small muted">${t.itemCount} step${t.itemCount == 1 ? '' : 's'}<c:if test="${not empty t.category}"> &middot; <c:out value="${t.category}"/></c:if></span></span>
+                        <c:if test="${tplUsed}"><span class="badge badge-inactive picker-meta">Added</span></c:if>
+                    </label></li>
+                </c:forEach>
+            </ul>
+            <div class="modal-field"><label class="form-label" for="tplDue" style="margin:0;">Due date for the new items</label>
+                <input class="form-control" type="date" id="tplDue" name="dueDate"><span class="small muted">optional</span></div>
+            <div class="modal-actions" style="align-items:center;">
+                <span class="small muted" data-pick-count style="margin-right:auto;">No template selected</span>
+                <button type="button" class="btn btn-secondary" data-pick-close>Cancel</button>
+                <button type="submit" class="btn btn-primary" data-pick-submit disabled>Apply template</button>
+            </div>
+        </form>
+    </div>
+</div>
+</c:if>
 <%@ include file="/WEB-INF/views/common/confirm-modal.jspf" %>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

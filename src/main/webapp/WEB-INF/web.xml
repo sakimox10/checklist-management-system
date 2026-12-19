@@ -6,6 +6,16 @@
 
     <display-name>Checklist Management System</display-name>
 
+    <!-- Declared here (not by annotation) so it runs before AuthFilter and CsrfFilter. -->
+    <filter>
+        <filter-name>SchemaGuardFilter</filter-name>
+        <filter-class>com.checklist.filter.SchemaGuardFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>SchemaGuardFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
     <welcome-file-list>
         <welcome-file>login</welcome-file>
     </welcome-file-list>

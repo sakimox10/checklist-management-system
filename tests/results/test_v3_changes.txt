@@ -1,0 +1,106 @@
+PASS table exists: checklist_item_assignees
+PASS table exists: client_document_views
+PASS table exists: client_document_feedback
+PASS template popup lists templates with tick boxes
+PASS old single template dropdown is gone
+PASS two templates applied in one go
+PASS message counts both templates
+PASS one due date applied to all
+PASS each template audited
+PASS already-applied templates refused, nothing added
+PASS applied templates shown as Added in the popup
+PASS item assigned to two employees
+PASS status moves to Assigned
+PASS assign audited with both names
+PASS checklist shows both names
+PASS assign popup on page
+PASS first assignee sees it in My Work
+PASS second assignee sees it in My Work
+PASS employee not on team refused
+PASS same people again: No changes detected
+PASS second assignee can start the work
+PASS someone else cannot
+PASS first upload is v1
+PASS either assignee can submit
+PASS manager requests changes
+PASS upload popup offers the next version
+PASS item page pre-selects the next version
+PASS re-upload after changes becomes v2 automatically
+PASS message says v2
+PASS v1 still stored and downloadable
+PASS old version opens
+PASS a separate document can still be added
+PASS chosen document gets the next version
+PASS unknown document id refused
+PASS item approved and plan shared
+PASS client sees the shared document
+PASS Accept starts disabled until opened
+PASS server refuses an answer before the client opened it
+PASS client opens the document
+PASS view recorded for v2
+PASS buttons enabled after opening
+PASS change request needs a real comment
+PASS client requests changes
+PASS client answer audited
+PASS only one answer per version
+PASS manager sees Client requested changes in the checklist
+PASS Review Queue lists the client's answer
+PASS other manager doesn't see it
+PASS manager gets an upload form on the approved item
+PASS manager uploads v3 for the client
+PASS employee cannot replace an approved document
+PASS checklist shows New version sent
+PASS client sees v3 waiting for an answer
+PASS client accepts v3
+PASS manager sees Client accepted
+PASS client can't answer through a project that isn't theirs
+PASS employee cannot use the client endpoint
+PASS client answer without CSRF token refused
+PASS one person removed, item stays with the other
+PASS nobody ticked: item back to Open
+PASS self-claim still works and fills the assignee list
+PASS second claim refused
+PASS release empties the list
+PASS status is one button with a popup
+PASS only allowed next stages are clickable (Not Started)
+PASS server refuses Not Started -> On Hold
+PASS server refuses Not Started -> Completed
+PASS Not Started -> In Progress allowed
+PASS In Progress -> Not Started refused
+PASS In Progress -> On Hold
+PASS On Hold -> In Progress
+PASS In Progress -> Completed
+PASS Completed is final
+PASS final status shows no popup
+PASS other manager's project status can't be changed
+PASS On Hold -> Cancelled allowed
+PASS status changes audited
+PASS edit form disables stages that aren't allowed
+PASS Active / Archived / All tabs removed
+PASS Show filter in the popup, default Active
+PASS one search box with filter and sort icons
+PASS archived project hidden by default
+PASS Show: Archived lists it
+PASS Show: All lists both
+PASS client filter
+PASS projects sort Name A to Z
+PASS projects sort Name Z to A
+PASS users page has the shared search/filter/sort
+PASS users filter by role
+PASS audit logs: date dropdown works
+PASS audit logs: oldest first
+PASS audit pagination keeps sort
+PASS templates sorted
+PASS templates sorted Z to A
+PASS client project list has the same tools
+PASS manager /manager/projects/1: in-page search/filter/sort
+PASS manager /reviews: in-page search/filter/sort
+PASS employee /employee/home: in-page search/filter/sort
+PASS employee /employee/projects: in-page search/filter/sort
+PASS employee /employee/uploads: in-page search/filter/sort
+PASS client /client/projects/1: in-page search/filter/sort
+PASS My Work rows carry filter data
+PASS tab panels have inner padding
+PASS toolbar rows use the same padding as cards
+
+104 of 104 checks passed

@@ -46,7 +46,7 @@
                         </div>
                         <div class="detail-list" style="padding:18px 22px;">
                             <div class="detail-item full"><div class="detail-label">Description</div><div class="detail-value"><c:out value="${empty item.description ? '—' : item.description}"/></div></div>
-                            <div class="detail-item"><div class="detail-label">Assigned to</div><div class="detail-value"><c:out value="${empty item.assignedToName ? 'Nobody yet' : item.assignedToName}"/><c:if test="${not empty item.assignedToEmployeeId}"> (<c:out value="${item.assignedToEmployeeId}"/>)</c:if></div></div>
+                            <div class="detail-item"><div class="detail-label">Assigned to</div><div class="detail-value"><c:out value="${empty item.assigneeNames ? 'Nobody yet' : item.assigneeNamesText}"/></div></div>
                             <div class="detail-item"><div class="detail-label">How it was allocated</div><div class="detail-value"><c:out value="${item.allocationMode == 'SELF' ? 'Picked up by the employee' : (item.allocationMode == 'MANAGER' ? 'Assigned by ' += item.assignedByName : '—')}"/></div></div>
                             <div class="detail-item"><div class="detail-label">Due date</div><div class="detail-value"><c:out value="${item.dueDateText}"/></div></div>
                             <div class="detail-item"><div class="detail-label">Evidence</div><div class="detail-value"><c:out value="${item.evidenceRequired ? 'Required' : 'Optional'}"/><c:if test="${not empty item.evidenceNotes}"> &middot; <c:out value="${item.evidenceNotes}"/></c:if></div></div>
@@ -60,7 +60,7 @@
                     <c:if test="${editable}">
                     <div class="card" style="margin-bottom:20px;"><div class="card-header"><h3>Actions</h3></div>
                         <div style="padding:18px 22px;" class="action-row">
-                            <c:if test="${role == 'EMPLOYEE' && item.status.name() == 'OPEN' && empty item.assignedTo}">
+                            <c:if test="${role == 'EMPLOYEE' && item.status.name() == 'OPEN' && empty item.assigneeIds}">
                                 <form method="post" action="${ctx}/checklist/items/${item.id}/claim"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn btn-primary" type="submit">Pick up this item</button></form>
                             </c:if>
                             <c:if test="${isHolder && (item.status.name() == 'ASSIGNED' || item.status.name() == 'CHANGES_REQUESTED')}">
@@ -97,14 +97,9 @@
                                 <form method="post" action="${ctx}/checklist/items/${item.id}/complete"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn btn-primary" type="submit">Mark completed</button></form>
                             </c:if>
                             <c:if test="${canManage && !item.status.closed && !item.status.inReview}">
-                                <form method="post" action="${ctx}/checklist/items/${item.id}/assign" class="flex items-center gap-8 wrap">
-                                    <input type="hidden" name="_csrf" value="${csrfToken}">
-                                    <select class="form-select" name="userId" aria-label="Employee" style="width:auto; min-height:38px; padding:8px 12px;">
-                                        <c:forEach var="mb" items="${members}"><option value="${mb.id}" ${mb.id == item.assignedTo ? 'selected' : ''}><c:out value="${mb.fullName}"/><c:if test="${not empty mb.employeeId}"> (<c:out value="${mb.employeeId}"/>)</c:if></option></c:forEach>
-                                    </select>
-                                    <button class="btn btn-secondary btn-sm" type="submit" ${empty members ? 'disabled' : ''}>${empty item.assignedTo ? 'Assign' : 'Reassign'}</button>
-                                </form>
-                                <c:if test="${not empty item.assignedTo && (item.status.name() == 'ASSIGNED' || item.status.name() == 'IN_PROGRESS')}">
+                                <button type="button" class="btn btn-secondary btn-sm" data-assign-open="${item.id}" data-picked="${item.assigneeIdsCsv}"
+                                        data-item-title="${fn:escapeXml(item.title)}" ${empty members ? 'disabled title="Add people on the Team tab first"' : ''}>${empty item.assigneeIds ? 'Assign' : 'Change who works on it'}</button>
+                                <c:if test="${not empty item.assigneeIds && (item.status.name() == 'ASSIGNED' || item.status.name() == 'IN_PROGRESS')}">
                                     <form method="post" action="${ctx}/checklist/items/${item.id}/unassign"><input type="hidden" name="_csrf" value="${csrfToken}"><button class="btn btn-secondary btn-sm" type="submit">Return to Open</button></form>
                                 </c:if>
                                 <form method="post" action="${ctx}/checklist/items/${item.id}/not-applicable" style="flex:1 1 100%;">
@@ -200,7 +195,11 @@
         </main>
     </div>
 </div>
+<c:if test="${canManage && editable}">
+<c:set var="assignReturn" value="/checklist/items/${item.id}"/>
+<%@ include file="/WEB-INF/views/checklist/assign-modal.jspf" %>
+</c:if>
 <%@ include file="/WEB-INF/views/common/confirm-modal.jspf" %>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

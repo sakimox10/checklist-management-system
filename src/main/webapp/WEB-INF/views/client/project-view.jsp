@@ -1,5 +1,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -93,17 +95,49 @@
             </div>
 
             <div class="detail-card" style="margin-top:20px;" id="documents">
-                <div class="card-header"><div><h3>Approved documents</h3><p>Documents shared with you once the related item was approved.</p></div></div>
+                <div class="card-header"><div><h3>Documents</h3><p>Documents shared with you once the related item was approved. Open a document, then accept it or ask for changes.</p></div></div>
                 <c:choose>
                     <c:when test="${empty clientDocuments}"><div class="empty-state"><p>No documents have been shared yet.</p></div></c:when>
                     <c:otherwise>
-                        <div class="table-wrap"><table>
-                            <thead><tr><th>Document</th><th>Checklist item</th><th>Version</th><th>Size</th><th></th></tr></thead>
+                        <div class="lt-bar">
+                            <ui:listtools target="#clientDocsTable" placeholder="Search documents" nameLabel="Document">
+                                <jsp:attribute name="filters">
+                                    <ui:filter name="answer" label="Your answer">
+                                        <option value="waiting">Waiting for you</option><option value="ACCEPTED">Accepted</option><option value="CHANGES_REQUESTED">Changes requested</option>
+                                    </ui:filter>
+                                </jsp:attribute>
+                            </ui:listtools>
+                        </div>
+                        <div class="table-wrap" id="clientDocsTable"><table>
+                            <thead><tr><th>Document</th><th>Checklist item</th><th>Version</th><th>Size</th><th></th><th>Your answer</th></tr></thead>
                             <tbody>
                             <c:forEach var="d" items="${clientDocuments}">
-                                <tr><td><c:out value="${d.title}"/><div class="small muted"><c:out value="${d.latest.originalName}"/></div></td>
+                                <tr data-lt-name="${fn:escapeXml(d.title)}" data-lt-date="${d.createdAt}"
+                                    data-lt-answer="${d.clientDecisionCurrent ? d.clientDecision : 'waiting'}">
+                                    <td><c:out value="${d.title}"/><div class="small muted"><c:out value="${d.latest.originalName}"/></div></td>
                                     <td><c:out value="${d.itemTitle}"/></td><td>v${d.currentVersion}</td><td><c:out value="${d.latest.sizeText}"/></td>
-                                    <td><a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/client/projects/${project.id}/documents/${d.id}">Download</a></td></tr>
+                                    <td><a class="btn btn-secondary btn-sm" data-doc-open href="${pageContext.request.contextPath}/client/projects/${project.id}/documents/${d.id}">Open</a></td>
+                                    <td>
+                                        <c:choose>
+                                            <c:when test="${d.clientAccepted}"><span class="badge badge-client-ok">You accepted</span></c:when>
+                                            <c:when test="${d.clientChangesOpen}"><span class="badge badge-client-changes">Changes requested</span>
+                                                <c:if test="${not empty d.clientComment}"><div class="client-note">&ldquo;<c:out value="${d.clientComment}"/>&rdquo;</div></c:if>
+                                                <div class="small muted">The team will send a new version.</div></c:when>
+                                            <c:otherwise>
+                                                <div class="decision-cell">
+                                                    <form method="post" action="${pageContext.request.contextPath}/client/projects/${project.id}/documents/${d.id}/decision" style="margin:0;">
+                                                        <input type="hidden" name="_csrf" value="${csrfToken}">
+                                                        <input type="hidden" name="decision" value="ACCEPTED">
+                                                        <button type="submit" class="btn btn-primary btn-sm" data-needs-open ${d.clientViewed ? '' : 'disabled title="Open the document first"'}>Accept</button>
+                                                    </form>
+                                                    <button type="button" class="btn btn-danger btn-sm" data-needs-open ${d.clientViewed ? '' : 'disabled title="Open the document first"'}
+                                                            data-changes-open="${pageContext.request.contextPath}/client/projects/${project.id}/documents/${d.id}/decision" data-doc-title="${fn:escapeXml(d.title)}">Request changes</button>
+                                                    <c:if test="${!d.clientViewed}"><span class="decision-hint">Open the document first to answer.</span></c:if>
+                                                </div>
+                                            </c:otherwise>
+                                        </c:choose>
+                                    </td>
+                                </tr>
                             </c:forEach>
                             </tbody>
                         </table></div>
@@ -113,6 +147,22 @@
         </main>
     </div>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<div class="modal-overlay" id="changesModal" aria-hidden="true">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="changesTitle">
+        <h3 id="changesTitle">Request changes</h3>
+        <p>Tell the team what should change in <strong data-doc-name></strong>.</p>
+        <form method="post" action="#" style="margin-top:14px;">
+            <input type="hidden" name="_csrf" value="${csrfToken}">
+            <input type="hidden" name="decision" value="CHANGES_REQUESTED">
+            <textarea class="form-control" name="comment" maxlength="2000" required aria-label="What should change"></textarea>
+            <div class="field-error"></div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-changes-close>Cancel</button>
+                <button type="submit" class="btn btn-danger">Send request</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

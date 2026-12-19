@@ -20,6 +20,9 @@ CREATE DATABASE IF NOT EXISTS checklist_mgmt CHARACTER SET utf8mb4 COLLATE utf8m
 USE checklist_mgmt;
 
 SET FOREIGN_KEY_CHECKS = 0;
+DROP TABLE IF EXISTS client_document_feedback;
+DROP TABLE IF EXISTS client_document_views;
+DROP TABLE IF EXISTS checklist_item_assignees;
 DROP TABLE IF EXISTS checklist_document_versions;
 DROP TABLE IF EXISTS checklist_documents;
 DROP TABLE IF EXISTS checklist_item_reviews;
@@ -329,6 +332,42 @@ CREATE TABLE `users` (
   KEY `idx_users_role` (`role`),
   KEY `idx_users_active` (`is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- v3 (2026-12-19)
+CREATE TABLE IF NOT EXISTS checklist_item_assignees (
+  item_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  assigned_by BIGINT NULL,
+  assigned_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (item_id, user_id),
+  CONSTRAINT fk_cia_item FOREIGN KEY (item_id) REFERENCES project_checklist_items(id),
+  CONSTRAINT fk_cia_user FOREIGN KEY (user_id) REFERENCES users(id),
+  CONSTRAINT fk_cia_by FOREIGN KEY (assigned_by) REFERENCES users(id),
+  INDEX idx_cia_user (user_id)
+);
+
+CREATE TABLE IF NOT EXISTS client_document_views (
+  document_id BIGINT NOT NULL,
+  version_no INT NOT NULL,
+  client_user_id BIGINT NOT NULL,
+  first_viewed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (document_id, version_no, client_user_id),
+  CONSTRAINT fk_cdvw_doc FOREIGN KEY (document_id) REFERENCES checklist_documents(id),
+  CONSTRAINT fk_cdvw_user FOREIGN KEY (client_user_id) REFERENCES users(id)
+);
+
+CREATE TABLE IF NOT EXISTS client_document_feedback (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  document_id BIGINT NOT NULL,
+  version_no INT NOT NULL,
+  client_user_id BIGINT NOT NULL,
+  decision ENUM('ACCEPTED','CHANGES_REQUESTED') NOT NULL,
+  comment TEXT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  CONSTRAINT fk_cdf_doc FOREIGN KEY (document_id) REFERENCES checklist_documents(id),
+  CONSTRAINT fk_cdf_user FOREIGN KEY (client_user_id) REFERENCES users(id),
+  INDEX idx_cdf_doc (document_id, version_no)
+);
 
 SET FOREIGN_KEY_CHECKS = 1;
 

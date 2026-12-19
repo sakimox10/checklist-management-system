@@ -121,7 +121,7 @@ public class AdminUsersServlet extends HttpServlet {
         req.setAttribute("q", q);
         req.setAttribute("roleFilter", role);
         req.setAttribute("statusFilter", status);
-        req.setAttribute("sort", sort == null ? "newest" : sort);
+        req.setAttribute("sort", "name".equals(sort) ? "name_asc" : sort);
         req.setAttribute("totalCount", users.size());
         req.getRequestDispatcher("/WEB-INF/views/admin/users.jsp").forward(req, resp);
     }

@@ -5,7 +5,7 @@
             <thead><tr><th>Project</th><th>Manager</th><th>Status</th><th>Deadline</th><th>Checklist progress</th></tr></thead>
             <tbody>
             <c:forEach var="row" items="${myProjects}">
-                <tr>
+                <tr ${skipProjectRows ? 'data-lt-skip' : ''} data-lt-name="${fn:escapeXml(row.project.projectName)}" data-lt-date="${row.project.createdAt}" data-lt-status="${row.project.status.name()}">
                     <td><a href="${pageContext.request.contextPath}/employee/projects/${row.project.id}"><c:out value="${row.project.projectName}"/></a><div class="small muted"><c:out value="${row.project.projectCode}"/></div></td>
                     <td><c:out value="${row.project.managerName}"/></td>
                     <td><span class="badge badge-${fn:toLowerCase(row.project.status.name())}"><c:out value="${row.project.status.label}"/></span></td>

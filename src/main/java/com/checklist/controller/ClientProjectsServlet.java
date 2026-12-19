@@ -34,11 +34,13 @@ public class ClientProjectsServlet extends HttpServlet {
             String q = ValidationUtil.trim(req.getParameter("q"));
             String status = ValidationUtil.trim(req.getParameter("status"));
             String sort = ValidationUtil.trim(req.getParameter("sort"));
-            List<Project> projects = projectDao.searchForUser(null, uid, company, q, status, null, null, null, "active", sort);
+            String priority = ValidationUtil.trim(req.getParameter("priority"));
+            List<Project> projects = projectDao.searchForUser(null, uid, company, q, status, priority, null, null, "active", sort);
+            req.setAttribute("priorityFilter", priority);
             req.setAttribute("projects", projects);
             req.setAttribute("q", q);
             req.setAttribute("statusFilter", status);
-            req.setAttribute("sort", sort == null ? "newest" : sort);
+            req.setAttribute("sort", sort);
             req.setAttribute("totalCount", projects.size());
             req.getRequestDispatcher("/WEB-INF/views/client/projects.jsp").forward(req, resp);
             return;
@@ -61,7 +63,10 @@ public class ClientProjectsServlet extends HttpServlet {
             req.setAttribute("clientItems", items);
             req.setAttribute("progress", prog);
             req.setAttribute("progressPercent", com.checklist.dao.ChecklistItemDao.percent(prog));
-            req.setAttribute("clientDocuments", docDao.forClient(id));
+            java.util.List<com.checklist.model.ChecklistDocument> cdocs = docDao.forClient(id);
+            java.util.Set<Long> viewed = docDao.viewedCurrent(id, uid);
+            for (com.checklist.model.ChecklistDocument d : cdocs) d.setClientViewed(viewed.contains(d.getId()));
+            req.setAttribute("clientDocuments", cdocs);
             List<com.checklist.model.ChecklistItem> timeline = new java.util.ArrayList<>();
             for (com.checklist.model.ChecklistItem it : items) if (it.getStatus().isDone() && it.getReviewedAt() != null) timeline.add(it);
             timeline.sort(java.util.Comparator.comparing(com.checklist.model.ChecklistItem::getReviewedAt).reversed());
@@ -83,9 +88,26 @@ public class ClientProjectsServlet extends HttpServlet {
             }
             // clients always receive the latest approved version
             ChecklistServlet.sendFile(resp, docService, d.getLatest());
+            docDao.recordClientView(d.getId(), d.getLatest().getVersionNo(), uid);
             docService.auditDownload(user, d, d.getLatest());
             return;
         }
         resp.sendError(404);
+    }
+
+    /** Client answers on a shared document: Accept, or Request changes with a comment. */
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+        User user = (User) req.getSession().getAttribute(AuthService.SESSION_USER);
+        String path = req.getPathInfo();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^/(\\d+)/documents/(\\d+)/decision$").matcher(path == null ? "" : path);
+        if (user == null || user.getRole() != com.checklist.model.Role.CLIENT || !m.matches()) { resp.sendError(404); return; }
+        long pid = Long.parseLong(m.group(1));
+        Optional<Project> opt = projectDao.findByIdForClient(pid, user.getId(), user.getCompanyName());
+        if (opt.isEmpty()) { resp.sendError(403); return; }
+        com.checklist.service.DocumentService.Result r = docService.clientDecision(user, opt.get(), Long.parseLong(m.group(2)),
+                req.getParameter("decision"), req.getParameter("comment"));
+        FlashUtil.set(req.getSession(), r.ok ? "success" : "error", r.message);
+        resp.sendRedirect(req.getContextPath() + "/client/projects/" + pid + "#documents");
     }
 }

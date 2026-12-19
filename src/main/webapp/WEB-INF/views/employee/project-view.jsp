@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <!DOCTYPE html>
 <html lang="en">
@@ -25,8 +26,27 @@
                     <div class="progress-bar"><span style="width:${progressPercent}%"></span></div>
                 </div>
             </div>
-            <div class="card">
+            <div class="card" id="empChecklist">
                 <div class="card-header"><h3>Checklist</h3></div>
+                <c:if test="${not empty checklistItems}">
+                <div class="lt-bar">
+                    <ui:listtools target="#empChecklist" placeholder="Search checklist items" nameLabel="Title">
+                        <jsp:attribute name="filters">
+                            <ui:filter name="mine" label="Assigned to">
+                                <option value="yes">Me</option><option value="no">Others or nobody</option>
+                            </ui:filter>
+                            <ui:filter name="status" label="Status">
+                                <option value="OPEN">Open</option><option value="ASSIGNED">Assigned</option><option value="IN_PROGRESS">In Progress</option>
+                                <option value="CHANGES_REQUESTED">Changes Requested</option><option value="SUBMITTED">Submitted</option><option value="UNDER_REVIEW">Under Review</option>
+                                <option value="APPROVED">Approved</option><option value="COMPLETED">Completed</option><option value="NOT_APPLICABLE">Not Applicable</option>
+                            </ui:filter>
+                            <ui:filter name="due" label="Due">
+                                <option value="overdue">Overdue</option><option value="week">Next 7 days</option><option value="later">Later</option><option value="none">No due date</option>
+                            </ui:filter>
+                        </jsp:attribute>
+                    </ui:listtools>
+                </div>
+                </c:if>
                 <c:set var="rows" value="${checklistItems}"/><c:set var="emptyText" value="This project has no checklist items yet."/><c:set var="showClaim" value="${true}"/><c:set var="showProject" value="${false}"/>
                 <c:set var="claimReturn" value="/employee/projects/${project.id}"/>
                 <%@ include file="/WEB-INF/views/employee/item-table.jspf" %>
@@ -34,6 +54,38 @@
         </main>
     </div>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<c:if test="${not empty uploadableIds}">
+<div class="modal-overlay" id="uploadModal" aria-hidden="true">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="uploadModalTitle">
+        <h3 id="uploadModalTitle">Upload document</h3>
+        <p>For <strong id="uploadItemName"></strong></p>
+        <form method="post" enctype="multipart/form-data" id="uploadForm" style="margin-top:16px;"
+              data-action-base="${pageContext.request.contextPath}/checklist/items/"
+              data-return="/employee/projects/${project.id}">
+            <input type="hidden" name="_csrf" value="${csrfToken}">
+            <div class="form-group"><label class="form-label" for="uploadTitle">Title</label>
+                <input class="form-control" id="uploadTitle" name="title" maxlength="255" placeholder="Defaults to the file name"></div>
+            <div class="form-group"><label class="form-label" for="uploadFile">File<span class="req">*</span></label>
+                <input class="form-control" type="file" id="uploadFile" name="file" required data-max-bytes="10485760"
+                       accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,.png,.jpg,.jpeg">
+                <div class="small muted" style="margin-top:6px;">PDF, Word, Excel, CSV, text, PNG or JPG, max 10 MB</div></div>
+            <div class="form-group" id="uploadVersionWrap" hidden><label class="form-label" for="uploadVersionOf">Save as</label>
+                <select class="form-select" id="uploadVersionOf" name="versionOf" disabled></select>
+                <div class="form-hint">After changes are requested, your upload becomes the next version (v2, v3 ...). Earlier versions stay viewable.</div></div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-upload-close="1">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="uploadSubmit">Upload</button>
+            </div>
+        </form>
+    </div>
+</div>
+</c:if>
+<c:forEach var="ud" items="${uploadDocs}">
+<template id="docopts-${ud.key}" data-default="${empty uploadAuto[ud.key] ? 'new' : uploadAuto[ud.key]}">
+    <c:forEach var="d" items="${ud.value}"><option value="${d.id}">v${d.currentVersion + 1} of &ldquo;<c:out value="${d.title}"/>&rdquo;</option></c:forEach>
+    <option value="new">A new, separate document</option>
+</template>
+</c:forEach>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

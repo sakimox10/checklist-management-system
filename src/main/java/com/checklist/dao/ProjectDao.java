@@ -195,6 +195,16 @@ public class ProjectDao {
     }
 
     public List<Project> searchForUser(Long managerId, Long clientUserId, String clientCompany, String q, String status, String priority, String from, String to, String archivedFilter, String sort) {
+        return searchForUser(managerId, clientUserId, clientCompany, q, status, priority, from, to, archivedFilter, sort, null);
+    }
+
+    /** Client / company names on the projects this manager can see (all for an admin), for the filter dropdown. */
+    public List<String> distinctClients(Long managerId) {
+        return JdbcHelper.list("SELECT DISTINCT client_name FROM projects WHERE client_name IS NOT NULL AND client_name <> ''" + mgr(managerId) + " ORDER BY client_name",
+                rs -> rs.getString(1));
+    }
+
+    public List<Project> searchForUser(Long managerId, Long clientUserId, String clientCompany, String q, String status, String priority, String from, String to, String archivedFilter, String sort, String clientName) {
         StringBuilder sql = new StringBuilder(BASE_SELECT).append("WHERE 1=1");
         List<Object> params = new ArrayList<>();
         if (managerId != null) { sql.append(" AND p.manager_id = ?"); params.add(managerId); }
@@ -210,6 +220,7 @@ public class ProjectDao {
         }
         if (status != null && !status.isBlank()) { sql.append(" AND p.status = ?"); params.add(status); }
         if (priority != null && !priority.isBlank()) { sql.append(" AND p.priority = ?"); params.add(priority); }
+        if (clientName != null && !clientName.isBlank()) { sql.append(" AND p.client_name = ?"); params.add(clientName); }
         LocalDate fromDate = com.checklist.util.ValidationUtil.parseDate(from);
         LocalDate toDate = com.checklist.util.ValidationUtil.parseDate(to);
         if (fromDate != null) { sql.append(" AND p.deadline >= ?"); params.add(Date.valueOf(fromDate)); }
@@ -218,9 +229,11 @@ public class ProjectDao {
         else if ("all".equalsIgnoreCase(archivedFilter)) { /* no filter */ }
         else { sql.append(" AND p.is_archived = 0"); }
 
-        if ("oldest".equals(sort)) sql.append(" ORDER BY p.created_at ASC");
+        if ("oldest".equals(sort)) sql.append(" ORDER BY p.created_at ASC, p.id ASC");
         else if ("deadline".equals(sort)) sql.append(" ORDER BY p.deadline ASC");
-        else sql.append(" ORDER BY p.created_at DESC");
+        else if ("name_asc".equals(sort)) sql.append(" ORDER BY p.project_name ASC, p.id ASC");
+        else if ("name_desc".equals(sort)) sql.append(" ORDER BY p.project_name DESC, p.id DESC");
+        else sql.append(" ORDER BY p.created_at DESC, p.id DESC");
 
         List<Project> out = new ArrayList<>();
         try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql.toString())) {

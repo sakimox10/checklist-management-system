@@ -31,13 +31,18 @@ public class TemplateDao {
             "(SELECT COUNT(*) FROM checklist_template_items i WHERE i.template_id = t.id AND i.is_active = 1) AS item_count " +
             "FROM checklist_templates t LEFT JOIN users u ON u.id = t.created_by ";
 
-    public List<ChecklistTemplate> findAll(String q, String status) {
+    public List<ChecklistTemplate> findAll(String q, String status) { return findAll(q, status, null); }
+
+    public List<ChecklistTemplate> findAll(String q, String status, String sort) {
         StringBuilder sql = new StringBuilder(SELECT).append("WHERE 1=1");
         java.util.List<Object> p = new java.util.ArrayList<>();
         if (q != null && !q.isBlank()) { sql.append(" AND (t.name LIKE ? OR t.category LIKE ?)"); p.add("%" + q.trim() + "%"); p.add("%" + q.trim() + "%"); }
         if ("active".equals(status)) sql.append(" AND t.is_active = 1");
         if ("inactive".equals(status)) sql.append(" AND t.is_active = 0");
-        sql.append(" ORDER BY t.name");
+        if ("oldest".equals(sort)) sql.append(" ORDER BY t.created_at ASC, t.id ASC");
+        else if ("name_asc".equals(sort)) sql.append(" ORDER BY t.name ASC, t.id ASC");
+        else if ("name_desc".equals(sort)) sql.append(" ORDER BY t.name DESC, t.id DESC");
+        else sql.append(" ORDER BY t.created_at DESC, t.id DESC");
         return list(sql.toString(), this::mapTemplate, p.toArray());
     }
 

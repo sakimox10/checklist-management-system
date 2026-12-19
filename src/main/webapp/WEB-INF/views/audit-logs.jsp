@@ -1,5 +1,6 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="ui" tagdir="/WEB-INF/tags" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <!DOCTYPE html>
 <html lang="en">
@@ -29,64 +30,30 @@
                     </div>
                     <div class="muted small">${total} record(s)</div>
                 </div>
-                <div class="filter-bar">
-                    <form method="get" action="${pageContext.request.contextPath}/audit-logs">
-                        <div class="filter-grid">
-                            <div class="filter-group">
-                                <label for="q">Search</label>
-                                <input class="form-control" type="text" id="q" name="q" placeholder="User, action or project..." value="<c:out value='${q}'/>">
-                            </div>
-                            <div class="filter-group">
-                                <label for="module">Module</label>
-                                <select class="form-select" id="module" name="module">
-                                    <option value="">All modules</option>
-                                    <c:forEach var="m" items="${modules}">
-                                        <option value="<c:out value='${m}'/>" ${moduleFilter == m ? 'selected' : ''}><c:out value="${fn:replace(m, '_', ' ')}"/></option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="filter-group">
-                                <label for="actor">User</label>
-                                <select class="form-select" id="actor" name="actor">
-                                    <option value="">All users</option>
-                                    <c:forEach var="a" items="${actors}">
-                                        <option value="${a[0]}" ${actorFilter == a[0] ? 'selected' : ''}><c:out value="${a[1]}"/></option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="filter-group">
-                                <label for="role">Role</label>
-                                <select class="form-select" id="role" name="role">
-                                    <option value="">All roles</option>
-                                    <option value="ADMIN" ${roleFilter == 'ADMIN' ? 'selected' : ''}>Admin</option>
-                                    <option value="MANAGER" ${roleFilter == 'MANAGER' ? 'selected' : ''}>Manager</option>
-                                    <option value="EMPLOYEE" ${roleFilter == 'EMPLOYEE' ? 'selected' : ''}>Employee</option>
-                                    <option value="CLIENT" ${roleFilter == 'CLIENT' ? 'selected' : ''}>Client</option>
-                                </select>
-                            </div>
-                            <div class="filter-group">
-                                <label for="action">Action</label>
-                                <select class="form-select" id="action" name="action">
-                                    <option value="">All actions</option>
-                                    <c:forEach var="ac" items="${actions}">
-                                        <option value="<c:out value='${ac}'/>" ${actionFilter == ac ? 'selected' : ''}><c:out value="${fn:replace(ac, '_', ' ')}"/></option>
-                                    </c:forEach>
-                                </select>
-                            </div>
-                            <div class="filter-group">
-                                <label for="from">From</label>
-                                <input class="form-control" type="date" id="from" name="from" value="${fromFilter}">
-                            </div>
-                            <div class="filter-group">
-                                <label for="to">To</label>
-                                <input class="form-control" type="date" id="to" name="to" value="${toFilter}">
-                            </div>
-                            <div class="filter-actions">
-                                <button type="submit" class="btn btn-primary btn-sm">Apply</button>
-                                <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/audit-logs">Clear</a>
-                            </div>
-                        </div>
-                    </form>
+                <div class="lt-bar">
+                    <ui:listtools action="${pageContext.request.contextPath}/audit-logs" q="${q}" sort="${sort}" placeholder="Search user, action or project" nameLabel="User">
+                        <jsp:attribute name="hidden">
+                            <c:if test="${empty rangeFilter && not empty fromFilter}"><input type="hidden" name="from" value="${fromFilter}"></c:if>
+                            <c:if test="${empty rangeFilter && not empty toFilter}"><input type="hidden" name="to" value="${toFilter}"></c:if>
+                        </jsp:attribute>
+                        <jsp:attribute name="filters">
+                            <ui:filter name="module" label="Module" value="${moduleFilter}">
+                                <c:forEach var="m" items="${modules}"><option value="<c:out value='${m}'/>"><c:out value="${fn:replace(m, '_', ' ')}"/></option></c:forEach>
+                            </ui:filter>
+                            <ui:filter name="role" label="Role" value="${roleFilter}">
+                                <option value="ADMIN">Admin</option><option value="MANAGER">Manager</option><option value="EMPLOYEE">Employee</option><option value="CLIENT">Client</option>
+                            </ui:filter>
+                            <ui:filter name="action" label="Action" value="${actionFilter}">
+                                <c:forEach var="ac" items="${actions}"><option value="<c:out value='${ac}'/>"><c:out value="${fn:replace(ac, '_', ' ')}"/></option></c:forEach>
+                            </ui:filter>
+                            <ui:filter name="actor" label="User" value="${actorFilter}">
+                                <c:forEach var="a" items="${actors}"><option value="${a[0]}"><c:out value="${a[1]}"/></option></c:forEach>
+                            </ui:filter>
+                            <ui:filter name="range" label="Date" value="${rangeFilter}" allLabel="Any time">
+                                <option value="today">Today</option><option value="7d">Last 7 days</option><option value="30d">Last 30 days</option><option value="90d">Last 90 days</option>
+                            </ui:filter>
+                        </jsp:attribute>
+                    </ui:listtools>
                 </div>
                 <div class="card-body compact">
                     <c:choose>
@@ -167,6 +134,6 @@
         </main>
     </div>
 </div>
-<script src="${pageContext.request.contextPath}/assets/js/app.js"></script>
+<script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>
 </html>

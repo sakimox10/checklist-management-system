@@ -45,6 +45,7 @@ public class AuditLogDao {
         public LocalDate from;
         public LocalDate to;
         public Long scopeManagerId; // when set, only records for this manager's projects or their own actions
+        public String sort;         // newest (default), oldest, name_asc, name_desc (by user name)
     }
 
     private void where(Filter f, StringBuilder sql, List<Object> params) {
@@ -82,7 +83,11 @@ public class AuditLogDao {
         StringBuilder sql = new StringBuilder("SELECT a.*, p.project_code FROM audit_logs a LEFT JOIN projects p ON p.id = a.project_id");
         List<Object> params = new ArrayList<>();
         where(f, sql, params);
-        sql.append(" ORDER BY a.created_at DESC, a.id DESC LIMIT ? OFFSET ?");
+        if ("oldest".equals(f.sort)) sql.append(" ORDER BY a.created_at ASC, a.id ASC");
+        else if ("name_asc".equals(f.sort)) sql.append(" ORDER BY a.actor_name IS NULL, a.actor_name ASC, a.created_at DESC, a.id DESC");
+        else if ("name_desc".equals(f.sort)) sql.append(" ORDER BY a.actor_name IS NULL, a.actor_name DESC, a.created_at DESC, a.id DESC");
+        else sql.append(" ORDER BY a.created_at DESC, a.id DESC");
+        sql.append(" LIMIT ? OFFSET ?");
         params.add(limit); params.add(offset);
         List<AuditLog> out = new ArrayList<>();
         try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql.toString())) {

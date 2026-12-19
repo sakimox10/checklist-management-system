@@ -50,8 +50,12 @@ public class ProjectService {
         String prevStatus = proj.getStatus().name();
         String prevPriority = proj.getPriority().name();
         String before = snapshot(proj);
+        String fullBefore = fullSnapshot(proj);
         String err = bind(proj, p, false, actor);
         if (err != null) return Result.fail(err);
+        ProjectStatus from = ProjectStatus.valueOf(prevStatus);
+        if (proj.getStatus() != from && !from.canMoveTo(proj.getStatus())) return Result.fail(statusRuleMessage(from, proj.getStatus()));
+        if (fullBefore.equals(fullSnapshot(proj))) return Result.ok(MSG_NO_CHANGES, id);
         proj.setId(id);
         projectDao.update(proj);
         logDao.log(actor.getId(), "PROJECT_UPDATED", "PROJECT", id, "Updated project " + proj.getProjectCode());
@@ -69,7 +73,7 @@ public class ProjectService {
         if (!prevPriority.equals(proj.getPriority().name())) {
             logDao.log(actor.getId(), "PROJECT_PRIORITY_CHANGED", "PROJECT", id, "Priority changed from " + prevPriority + " to " + proj.getPriority().getLabel());
         }
-        return Result.ok("Project updated successfully.", id);
+        return Result.ok(MSG_SAVED, id);
     }
 
     public Result changeStatus(User actor, long id, String statusStr) {
@@ -80,11 +84,19 @@ public class ProjectService {
         ProjectStatus status;
         try { status = ProjectStatus.valueOf(statusStr); } catch (Exception e) { return Result.fail("Invalid status."); }
         if (proj.getStatus() == status) return Result.ok("Project status unchanged.", id);
+        if (proj.isArchived()) return Result.fail("This project is archived. Restore it before changing its status.");
+        if (!proj.getStatus().canMoveTo(status)) return Result.fail(statusRuleMessage(proj.getStatus(), status));
         projectDao.updateStatus(id, status);
         logDao.log(actor.getId(), "PROJECT_STATUS_CHANGED", "PROJECT", id, "Status changed from " + proj.getStatus().getLabel() + " to " + status.getLabel());
         audit.entry(actor, "PROJECT_STATUS_CHANGED", AuditService.M_PROJECTS).record("PROJECT", id).project(id)
                 .change(proj.getStatus().name(), status.name()).write();
-        return Result.ok("Project status updated.", id);
+        return Result.ok("Project status changed to " + status.getLabel() + ".", id);
+    }
+
+    static String statusRuleMessage(ProjectStatus from, ProjectStatus to) {
+        if (from.isFinal()) return "A " + from.getLabel().toLowerCase() + " project can't change status any more.";
+        String allowed = from.getNext().stream().map(ProjectStatus::getLabel).collect(java.util.stream.Collectors.joining(", "));
+        return "A project can't go from " + from.getLabel() + " to " + to.getLabel() + ". From " + from.getLabel() + " it can move to: " + allowed + ".";
     }
 
     public Result archive(User actor, long id) {
@@ -153,6 +165,46 @@ public class ProjectService {
         return Result.ok(uo.get().getFullName() + " was added to the project team.", projectId);
     }
 
+    /**
+     * Adds several employees to a project team in one go (the "Add to team" popup).
+     * Employees already on the team are skipped; anyone who is not an active employee stops the whole request.
+     */
+    public Result addMembers(User actor, long projectId, java.util.List<Long> userIds) {
+        Optional<Project> po = projectDao.findById(projectId);
+        if (po.isEmpty()) return Result.fail("Project not found.");
+        Project proj = po.get();
+        if (!canManage(actor, proj)) return Result.fail("You are not authorised to change this project's team.");
+        if (proj.isArchived()) return Result.fail("Restore the project before changing its team.");
+        java.util.LinkedHashSet<Long> ids = new java.util.LinkedHashSet<>();
+        if (userIds != null) for (Long id : userIds) if (id != null) ids.add(id);
+        if (ids.isEmpty()) return Result.fail("Select at least one employee to add.");
+        if (ids.size() > 500) return Result.fail("Too many employees selected at once.");
+        java.util.List<User> toAdd = new java.util.ArrayList<>();
+        for (Long id : ids) {
+            Optional<User> uo = userDao.findById(id);
+            if (uo.isEmpty() || uo.get().getRole() != Role.EMPLOYEE) return Result.fail("Only employees can be added to a project team.");
+            if (!uo.get().isActive()) return Result.fail(uo.get().getFullName() + "'s account is inactive.");
+            toAdd.add(uo.get());
+        }
+        java.util.List<String> added = new java.util.ArrayList<>();
+        java.util.List<String> skipped = new java.util.ArrayList<>();
+        for (User u : toAdd) {
+            if (!memberDao.add(projectId, u.getId(), actor.getId())) { skipped.add(u.getFullName()); continue; }
+            added.add(u.getFullName());
+            logDao.log(actor.getId(), "PROJECT_MEMBER_ADDED", "PROJECT", projectId, "Added " + u.getFullName() + " to the project team");
+            audit.entry(actor, "PROJECT_MEMBER_ADDED", AuditService.M_PROJECTS).record("USER", u.getId()).project(projectId)
+                    .change(null, u.getFullName() + (u.getEmployeeId() != null ? " (" + u.getEmployeeId() + ")" : ""))
+                    .details("Added to project " + proj.getProjectCode()).write();
+        }
+        if (added.isEmpty()) {
+            return Result.fail(skipped.size() == 1 ? skipped.get(0) + " is already on this project." : "Everyone selected is already on this project.");
+        }
+        String msg = added.size() == 1 ? added.get(0) + " was added to the project team."
+                : added.size() + " employees were added to the project team: " + String.join(", ", added) + ".";
+        if (!skipped.isEmpty()) msg += " Already on the team: " + String.join(", ", skipped) + ".";
+        return Result.ok(msg, projectId);
+    }
+
     public Result removeMember(User actor, long projectId, Long userId) {
         Optional<Project> po = projectDao.findById(projectId);
         if (po.isEmpty()) return Result.fail("Project not found.");
@@ -168,6 +220,18 @@ public class ProjectService {
         audit.entry(actor, "PROJECT_MEMBER_REMOVED", AuditService.M_PROJECTS).record("USER", userId).project(projectId)
                 .change(name, null).details("Removed from project " + proj.getProjectCode()).write();
         return Result.ok(name + " was removed from the project team.", projectId);
+    }
+
+    public static final String MSG_NO_CHANGES = "No changes detected. Nothing to update.";
+    public static final String MSG_SAVED = "Project saved successfully.";
+
+    private static String fullSnapshot(Project p) {
+        return String.join("\u0001", String.valueOf(p.getProjectName()), String.valueOf(p.getDescription()),
+                String.valueOf(p.getProjectCategory()), String.valueOf(p.getClientName()), String.valueOf(p.getClientContactPerson()),
+                String.valueOf(p.getClientEmail()), String.valueOf(p.getClientPhone()), String.valueOf(p.getClientUserId()),
+                String.valueOf(p.getStartDate()), String.valueOf(p.getExpectedCompletionDate()), String.valueOf(p.getDeadline()),
+                String.valueOf(p.getManagerId()), String.valueOf(p.getDepartment()), String.valueOf(p.getPriority()),
+                String.valueOf(p.getStatus()));
     }
 
     private static String snapshot(Project p) {
