@@ -4,3 +4,4 @@ __pycache__/
 config/local.env
 .DS_Store
 old-zips/
+src/main/resources/db.properties
