@@ -55,6 +55,12 @@ public class EmployeeHomeServlet extends HttpServlet {
             if (!projectService.canView(u, p)) { resp.sendError(403); return; }
             req.setAttribute("activeNav", "my-projects");
             req.setAttribute("project", p);
+            // approved requirements from client calls (never the recording, transcript or unapproved drafts)
+            java.util.List<java.util.Map<String, Object>> approved = new java.util.ArrayList<>();
+            for (com.checklist.model.ClientCall cc : new com.checklist.dao.ClientCallDao().approvedForProject(p.getId())) {
+                approved.add(java.util.Map.of("call", cc, "sections", CallsServlet.sections(cc)));
+            }
+            req.setAttribute("approvedCalls", approved);
             List<ChecklistItem> rows = items.forProject(p.getId());
             req.setAttribute("checklistItems", rows);
             // Items this employee may add a document to (same rule as the item page's upload form)

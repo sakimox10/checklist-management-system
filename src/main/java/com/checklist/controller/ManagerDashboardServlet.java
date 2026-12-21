@@ -31,6 +31,7 @@ public class ManagerDashboardServlet extends HttpServlet {
         req.setAttribute("recentProjects", projectDao.recent(managerId, 6));
         req.setAttribute("recentUpdated", projectDao.recentlyUpdated(managerId, 5));
         req.setAttribute("upcomingDeadlines", projectDao.upcomingDeadlines(managerId, 5));
+        req.setAttribute("callsWaiting", new com.checklist.dao.ClientCallDao().countWaitingReview(managerId));
         req.setAttribute("recentActivity", projectService.getLogDao().recentForManagerProjects(managerId, 8));
         FlashUtil.moveToRequest(req);
         req.getRequestDispatcher("/WEB-INF/views/manager/dashboard.jsp").forward(req, resp);

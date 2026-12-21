@@ -5,11 +5,11 @@ from http_client import Session
 pages = {
     ("admin@checklist.local", "Admin@123"): ["/admin/dashboard", "/admin/users", "/admin/users?role=EMPLOYEE&sort=name_desc", "/admin/templates",
         "/admin/templates?status=active&sort=name_asc", "/audit-logs", "/audit-logs?range=7d&sort=oldest", "/manager/projects", "/manager/projects?archived=all&sort=name_asc",
-        "/manager/projects/1", "/manager/projects/1/edit", "/reviews"],
+        "/manager/projects/1", "/manager/projects/1/edit", "/reviews", "/settings", "/calls"],
     ("manager@checklist.local", "Manager@123"): ["/manager/dashboard", "/manager/projects", "/manager/projects?archived=archived", "/manager/projects/1",
-        "/manager/projects/new", "/reviews", "/audit-logs"],
-    ("employee@checklist.local", "Employee@123"): ["/employee/home", "/employee/projects", "/employee/uploads"],
-    ("client@checklist.local", "Client@123"): ["/client/dashboard", "/client/projects", "/client/projects?status=IN_PROGRESS&sort=name_desc", "/client/projects/1"],
+        "/manager/projects/new", "/reviews", "/audit-logs", "/settings", "/calls"],
+    ("employee@checklist.local", "Employee@123"): ["/employee/home", "/employee/projects", "/employee/uploads", "/settings"],
+    ("client@checklist.local", "Client@123"): ["/client/dashboard", "/client/projects", "/client/projects?status=IN_PROGRESS&sort=name_desc", "/client/projects/1", "/settings"],
 }
 bad = 0
 for (u, p), paths in pages.items():

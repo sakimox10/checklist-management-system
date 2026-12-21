@@ -1,0 +1,19 @@
+<%-- Read-only requirements draft. Needs: call, sections. Times are buttons that jump the recording only on the call page (#callAudio). --%>
+<div class="draft-read">
+    <c:if test="${not empty call.draftSummary}">
+        <h4>Summary</h4>
+        <p class="draft-summary"><c:out value="${call.draftSummary}"/></p>
+    </c:if>
+    <c:forEach var="sec" items="${sections}">
+        <c:if test="${not empty sec.items}">
+            <h4><c:out value="${sec.title}"/></h4>
+            <ul class="draft-items">
+                <c:forEach var="it" items="${sec.items}">
+                    <li><span><c:out value="${it.text}"/></span>
+                        <c:forEach var="tm" items="${it.times}"><c:choose><c:when test="${noSeek}"><span class="small muted"> (<c:out value="${tm.label}"/>)</span></c:when><c:otherwise><button type="button" class="time-link" data-seek="${tm.seconds}"><c:out value="${tm.label}"/></button></c:otherwise></c:choose></c:forEach>
+                    </li>
+                </c:forEach>
+            </ul>
+        </c:if>
+    </c:forEach>
+</div>

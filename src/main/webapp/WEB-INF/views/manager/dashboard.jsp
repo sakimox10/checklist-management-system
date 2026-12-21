@@ -28,6 +28,10 @@
 
         <main class="content">
             <%@ include file="/WEB-INF/views/common/messages.jspf" %>
+            <div class="card calls-count" id="callsWaiting">
+                <span><strong>${callsWaiting}</strong> call${callsWaiting == 1 ? '' : 's'} waiting for review</span>
+                <a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/calls">Open client calls</a>
+            </div>
 
             <div class="stats-grid">
                 <div class="stat-card">

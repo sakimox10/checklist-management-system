@@ -20,6 +20,7 @@ import java.util.Map;
 @WebServlet(name = "ManagerProjectsServlet", urlPatterns = {"/manager/projects", "/manager/projects/*"})
 public class ManagerProjectsServlet extends HttpServlet {
     private final ProjectService projectService = new ProjectService();
+    private final com.checklist.service.CallService callService = new com.checklist.service.CallService();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -42,8 +43,12 @@ public class ManagerProjectsServlet extends HttpServlet {
 
         if (path == null || "/".equals(path)) {
             Map<String, String> p = paramMap(req);
+            java.util.List<Long> team = longs(req.getParameterValues("teamUserId"));
+            com.checklist.model.ClientCall fromCall = callFor(actor, req.getParameter("fromCall"));
             ProjectService.Result r = projectService.create(actor, p);
             if (!r.ok) {
+                teamAttrs(req, team);
+                if (fromCall != null) req.setAttribute("fromCall", fromCall);
                 req.setAttribute("activeNav", "projects");
                 req.setAttribute("mode", "create");
                 req.setAttribute("formAction", req.getContextPath() + "/manager/projects");
@@ -55,7 +60,19 @@ public class ManagerProjectsServlet extends HttpServlet {
                 req.getRequestDispatcher("/WEB-INF/views/manager/project-form.jsp").forward(req, resp);
                 return;
             }
-            FlashUtil.set(req.getSession(), "success", r.message);
+            StringBuilder msg = new StringBuilder(r.message);
+            boolean problem = false;
+            if (!team.isEmpty()) {
+                ProjectService.Result t = projectService.addMembers(actor, r.id, team);
+                msg.append(' ').append(t.message);
+                problem |= !t.ok;
+            }
+            if (fromCall != null) {
+                com.checklist.service.CallService.Result a = callService.attach(actor, fromCall.getId(), r.id);
+                msg.append(' ').append(a.ok ? "The approved requirements from \"" + fromCall.getTitle() + "\" are on the project." : a.message);
+                problem |= !a.ok;
+            }
+            FlashUtil.set(req.getSession(), problem ? "info" : "success", msg.toString());
             resp.sendRedirect(req.getContextPath() + "/manager/projects/" + r.id);
             return;
         }
@@ -175,9 +192,37 @@ public class ManagerProjectsServlet extends HttpServlet {
         form.put("department", actor.getDepartment());
         form.put("status", "NOT_STARTED");
         form.put("priority", "MEDIUM");
+        com.checklist.model.ClientCall fromCall = callFor(actor, req.getParameter("fromCall"));
+        if (fromCall != null) {
+            form.putAll(callService.projectPrefill(fromCall));
+            req.setAttribute("fromCall", fromCall);
+        }
         req.setAttribute("form", form);
+        teamAttrs(req, java.util.List.of());
         req.setAttribute("generatedCode", projectService.getProjectDao().nextProjectCode());
         req.getRequestDispatcher("/WEB-INF/views/manager/project-form.jsp").forward(req, resp);
+    }
+
+    /** An approved call this manager may turn into a project, or null. */
+    private com.checklist.model.ClientCall callFor(User actor, String idText) {
+        Long id = ValidationUtil.parseLong(idText);
+        if (id == null) return null;
+        com.checklist.model.ClientCall c = callService.getDao().findById(id);
+        if (c == null || !callService.canEdit(actor, c) || c.getStatus() != com.checklist.model.CallStatus.APPROVED || c.getProjectId() != null) return null;
+        return c;
+    }
+
+    /** Every active employee with their other projects and open items, for the Team section of the new-project form. */
+    private void teamAttrs(HttpServletRequest req, java.util.List<Long> picked) {
+        req.setAttribute("allEmployees", projectService.getMemberDao().activeEmployees());
+        req.setAttribute("workload", projectService.getMemberDao().workload(null));
+        req.setAttribute("pickedTeam", new java.util.HashSet<>(picked));
+    }
+
+    private static java.util.List<Long> longs(String[] raw) {
+        java.util.List<Long> out = new java.util.ArrayList<>();
+        if (raw != null) for (String v : raw) { Long x = ValidationUtil.parseLong(v); if (x != null) out.add(x); }
+        return out;
     }
 
     private void view(HttpServletRequest req, HttpServletResponse resp, User actor, long id) throws ServletException, IOException {
@@ -194,6 +239,14 @@ public class ManagerProjectsServlet extends HttpServlet {
             for (com.checklist.model.User m : members) memberIds.add(m.getId());
             req.setAttribute("memberIds", memberIds);
             req.setAttribute("allEmployees", projectService.getMemberDao().activeEmployees());
+            req.setAttribute("workload", projectService.getMemberDao().workload(id));
+        }
+        req.setAttribute("projectCalls", callService.getDao().forProject(id));
+        req.setAttribute("canUploadCall", actor.getRole() == com.checklist.model.Role.MANAGER && projectService.canManage(actor, p) && !p.isArchived());
+        if (actor.getRole() == com.checklist.model.Role.MANAGER) {
+            req.setAttribute("uploadProject", p);
+            req.setAttribute("today", java.time.LocalDate.now().toString());
+            req.setAttribute("maxMb", com.checklist.ai.AiSettings.maxUploadMb());
         }
         if (p.getClientUserId() != null) projectService.getUserDao().findById(p.getClientUserId()).ifPresent(cu -> req.setAttribute("clientAccount", cu));
         com.checklist.dao.ChecklistItemDao itemDao = new com.checklist.dao.ChecklistItemDao();

@@ -23,7 +23,8 @@
                 <p>Back up first (see CHANGES.md), then run from the project folder:</p>
                 <pre style="white-space:pre-wrap; background:var(--lavender-pale); padding:10px; border-radius:8px;">mysql -u root -p &lt; database/migration_v2_checklist_platform.sql
 mysql -u root -p &lt; database/migration_v3_workflow_updates.sql
-mysql -u root -p &lt; database/migration_v4_fixes.sql</pre>
+mysql -u root -p &lt; database/migration_v4_fixes.sql
+mysql -u root -p &lt; database/migration_v5_settings_emails_calls.sql</pre>
                 <p class="muted small">All of them are safe to run again. One you already ran changes nothing the second time.</p>
                 <p class="muted">No restart is needed: reload this page a few seconds after the migration finishes. Do not run schema.sql on an existing database.</p>
             </c:otherwise>

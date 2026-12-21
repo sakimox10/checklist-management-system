@@ -8,6 +8,7 @@ rm -rf $T/webapps/checklist-management-system*
 cp "$HERE/target/checklist-management-system.war" $T/webapps/
 export DB_URL=${DB_URL:-'jdbc:mysql://localhost:3306/checklist_mgmt?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC'}
 export DB_USERNAME=app DB_PASSWORD=apppass UPLOAD_DIR=/tmp/cms-uploads
+export AI_ENABLED=${AI_ENABLED:-} WHISPER_COMMAND=${WHISPER_COMMAND:-} WHISPER_MODEL=${WHISPER_MODEL:-} OLLAMA_URL=${OLLAMA_URL:-} OLLAMA_MODEL=${OLLAMA_MODEL:-} CALL_MAX_MB=${CALL_MAX_MB:-}
 export SMTP_HOST=${SMTP_HOST:-} SMTP_PORT=${SMTP_PORT:-} SMTP_FROM=${SMTP_FROM:-} SMTP_STARTTLS=${SMTP_STARTTLS:-} SMTP_AUTH=${SMTP_AUTH:-} APP_BASE_URL=${APP_BASE_URL:-}
 export CATALINA_OPTS="-Duser.timezone=${TEST_TZ:-Asia/Kolkata}"  # like the user's Mac: Java and MySQL both on India time
 $T/bin/startup.sh >/dev/null

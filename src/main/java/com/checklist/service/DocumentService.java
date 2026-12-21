@@ -30,6 +30,7 @@ public class DocumentService {
     private final ChecklistItemDao items = new ChecklistItemDao();
     private final ChecklistService checklist = new ChecklistService();
     private final ProjectMemberDao members = new ProjectMemberDao();
+    private final AlertService alerts = new AlertService();
     private final AuditService audit = new AuditService();
 
     public static class Result {
@@ -166,6 +167,7 @@ public class DocumentService {
         audit.entry(actor, "DOCUMENT_VERSION_UPLOADED", AuditService.M_DOCUMENTS).record("DOCUMENT", documentId).project(p.getId())
                 .change("v" + d.getCurrentVersion(), "v" + no + " (" + s.version.getOriginalName() + ", " + s.version.getSizeText() + ")")
                 .details("Item: " + i.getTitle() + "; SHA-256 " + s.version.getSha256()).write();
+        if (d.isClientVisible() && i.isClientVisible() && i.getStatus().isDone()) alerts.documentShared(actor, p, d.getTitle());
         return Result.ok("Version " + no + " uploaded. Earlier versions are kept.", documentId);
     }
 
@@ -179,6 +181,10 @@ public class DocumentService {
         dao.setClientVisible(documentId, visible);
         audit.entry(actor, "DOCUMENT_VISIBILITY_CHANGED", AuditService.M_DOCUMENTS).record("DOCUMENT", documentId).project(p.getId())
                 .change(d.isClientVisible() ? "Visible to client" : "Internal", visible ? "Visible to client" : "Internal").details(d.getTitle()).write();
+        if (visible) {
+            ChecklistItem vi = items.findById(d.getItemId());
+            if (vi != null && vi.isClientVisible() && vi.getStatus().isDone()) alerts.documentShared(actor, p, d.getTitle());
+        }
         return Result.ok(visible ? "The client can see this document once the item is approved." : "The document is internal only now.", documentId);
     }
 
@@ -210,6 +216,7 @@ public class DocumentService {
                 (ok ? "Client accepted \"" : "Client asked for changes on \"") + what + "\"");
         audit.entry(client, ok ? "CLIENT_DOCUMENT_ACCEPTED" : "CLIENT_CHANGES_REQUESTED", AuditService.M_DOCUMENTS).record("DOCUMENT", documentId)
                 .project(p.getId()).change(null, ok ? "Accepted" : "Changes requested").reason(comment).details(what).write();
+        if (!ok) alerts.clientChanges(client, p, d.getTitle(), comment);
         return Result.ok(ok ? "Thank you. You accepted \"" + d.getTitle() + "\"." : "Thank you. Your request was sent to the project team.", documentId);
     }
 

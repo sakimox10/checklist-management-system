@@ -1,0 +1,168 @@
+PASS table user_notification_prefs exists
+PASS table client_calls exists
+PASS v5 migration runs a second time without errors
+PASS schema.sql creates both new tables
+PASS v5 migration only adds (no DROP, DELETE or ALTER)
+PASS settings: admin opens Settings
+PASS settings: admin has the Settings link in the menu
+PASS settings: admin sees its own alerts
+PASS settings: admin doesn't see other roles' alerts
+PASS settings: admin told email isn't set up
+PASS settings: admin placeholder text gone
+PASS settings: manager opens Settings
+PASS settings: manager has the Settings link in the menu
+PASS settings: manager sees its own alerts
+PASS settings: manager doesn't see other roles' alerts
+PASS settings: manager told email isn't set up
+PASS settings: manager placeholder text gone
+PASS settings: employee opens Settings
+PASS settings: employee has the Settings link in the menu
+PASS settings: employee sees its own alerts
+PASS settings: employee doesn't see other roles' alerts
+PASS settings: employee told email isn't set up
+PASS settings: employee placeholder text gone
+PASS settings: client opens Settings
+PASS settings: client has the Settings link in the menu
+PASS settings: client sees its own alerts
+PASS settings: client doesn't see other roles' alerts
+PASS settings: client told email isn't set up
+PASS settings: client placeholder text gone
+PASS settings: all alerts on by default
+PASS settings: details stay on Profile (no profile fields here)
+PASS password: wrong current password refused
+PASS password: failed try audited
+PASS password: confirmation must match
+PASS password: existing strength rule applies
+PASS password: must differ from current
+PASS password: empty fields refused
+PASS password: change without the form token refused
+PASS password: client changes own password
+PASS password: change audited
+PASS password: no password text in the audit log
+PASS password: old password no longer works
+PASS password: new password works
+PASS alerts: employee turns one alert off
+PASS alerts: the page shows it off
+PASS alerts: saving the same again says no changes
+PASS alerts: change audited
+PASS alerts: keys from other roles are ignored
+PASS calls: employee gets 403 on Client calls
+PASS calls: employee has no Client calls menu item
+PASS calls: client gets 403 on Client calls
+PASS calls: client has no Client calls menu item
+PASS calls: manager opens Client calls
+PASS calls: AI not set up shown
+PASS calls: manager menu has Client calls
+PASS calls: admin opens Client calls (view only, no upload)
+PASS dashboard: calls waiting count shown (0)
+PASS upload: non-audio file refused
+PASS upload: client name needed without an account
+PASS upload: future date refused
+PASS upload: another manager's project refused
+PASS upload: nothing saved after refusals
+PASS upload: admin can't upload
+PASS manual: call saved as Waiting for AI
+PASS manual: message says AI isn't set up
+PASS manual: default title made
+PASS manual: recording kept in uploads/calls
+PASS manual: upload audited
+PASS manual: call page shows AI not set up and an editable draft
+PASS manual: no Start AI button while AI is missing
+PASS manual: empty draft refused
+PASS manual: draft saved, now Draft ready
+PASS manual: bullets and blank lines tidied
+PASS dashboard: count shows 1 call waiting
+PASS dashboard: other manager's count stays 0
+PASS access: other manager can't open the call
+PASS access: other manager can't play the recording
+PASS access: employee can't play the recording
+PASS access: client can't play the recording
+PASS access: admin can open the call, read only
+PASS access: admin can't edit the draft
+PASS recording: manager can play it
+PASS recording: range request returns those bytes
+PASS approve: manager approves
+PASS approve: audited
+PASS approve: page offers Create project and Add to existing project
+PASS approve: draft is read only now
+PASS approve: approved draft can't be changed
+PASS dashboard: count back to 0 after approval
+PASS attach: another manager's project refused
+PASS attach: added to project 2
+PASS attach: project shows a Client calls tab with the call
+PASS attach: project activity mentions it
+PASS restart: call cut off mid-way is picked up again (missing file -> clear failure)
+PASS ai: AI not set up banner gone when Whisper and Ollama are there
+PASS settings: email set up, no warning
+PASS ai: upload starts the AI
+PASS ai: client name taken from the client account
+PASS ai: page doesn't wait for the AI (status is still working)
+PASS ai: call page shows progress and polls
+PASS ai: draft ready
+PASS ai: Whisper run with the small model and JSON output
+PASS ai: Ollama asked once with the Llama model
+PASS ai: Ollama asked for the JSON shape
+PASS ai: transcript sent with times
+PASS ai: model settings sent (local only, no streaming)
+PASS ai: transcript saved with 6 timed parts
+PASS ai: call length saved
+PASS ai: requirements have their call times
+PASS ai: seconds like 14.2 become 00:14
+PASS ai: a time that isn't a time is left off
+PASS ai: model recorded
+PASS ai: draft written is audited
+PASS email: manager told the call draft is ready
+PASS view: transcript shown with clickable times
+PASS view: transcript text is escaped
+PASS view: draft is editable with times in the lines
+PASS view: recording player present
+PASS view: Write draft again offered
+PASS status: small JSON for the page to poll
+PASS fail: a Whisper error marks the call Failed
+PASS fail: the reason is shown in plain words
+PASS fail: page offers Try again and writing it by hand
+PASS fail: audited
+PASS fail: Try again works
+PASS edit: manager saves changes
+PASS edit: edit audited
+PASS edit: saving the same says no changes
+PASS approve: junk summary refused
+PASS approve: approved
+PASS approve: read view lists the parts with time buttons
+PASS approve: AI can't rewrite an approved draft
+PASS create: form filled from the call
+PASS create: client account and contact filled
+PASS create: team section lists every active employee
+PASS create: workload shown next to names
+PASS create: Maya's other project named
+PASS create: unknown call ignored (plain form)
+PASS create: other manager can't prefill from this call
+PASS create: a form error keeps the team ticks and the call
+PASS create: project created
+PASS create: chosen team added
+PASS create: call now belongs to the project
+PASS create: message says so
+PASS team: employee on the team sees Client requirements
+PASS team: no recording or transcript for employees
+PASS team: times shown as text, not links
+PASS team: employee not on the team can't open it
+PASS client: no requirements draft, transcript or recording on the client page
+PASS project: Client calls tab lists the call
+PASS project: Upload call button on the tab
+PASS project: team popup shows workload
+PASS project upload: call belongs to the project, client from the project
+PASS project upload: unapproved follow-up not shown to the team
+PASS admin: sees every call with the manager's name
+PASS email: assigned goes to Maya (alert on)
+PASS email: not to Ethan, who turned it off
+PASS email: says who, which project and item, with a link and the off switch
+PASS email: submitted goes to the project manager
+PASS email: changes requested goes to both assignees, with the comment
+PASS email: approved goes to the assignees
+PASS email: client told a document is ready
+PASS email: manager gets no email about own actions
+PASS email: client changes go to the manager with the comment
+PASS email: switched-off alert isn't sent
+PASS email: password change safety email
+
+166 of 166 checks passed

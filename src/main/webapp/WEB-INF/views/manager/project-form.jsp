@@ -42,8 +42,12 @@
                     </c:if>
                 </div>
                 <div class="card-body">
+                    <c:if test="${not empty fromCall}">
+                        <div class="alert alert-info" style="margin-bottom:18px;"><span>Filled in from the approved call <strong><c:out value="${fromCall.title}"/></strong>. Check every field, add the dates, then pick the team below. The call's requirements are added to the new project.</span></div>
+                    </c:if>
                     <form method="post" action="${formAction}" data-loading data-validate novalidate>
                         <input type="hidden" name="_csrf" value="${csrfToken}">
+                        <c:if test="${not empty fromCall}"><input type="hidden" name="fromCall" value="${fromCall.id}"></c:if>
 
                         <div class="form-section">
                             <div class="form-section-title"><span class="step">1</span> Project information</div>
@@ -180,6 +184,44 @@
                                 </div>
                             </div>
                         </div>
+
+                        <c:if test="${mode != 'edit'}">
+                        <div class="form-section">
+                            <div class="form-section-title"><span class="step">5</span> Team</div>
+                            <p class="small muted" style="margin-top:0;">Pick the employees for this project. Next to each name you can see the other projects they're on and how many open checklist items they hold. You can change the team later on the Team tab.</p>
+                            <c:choose>
+                                <c:when test="${empty allEmployees}">
+                                    <div class="empty-state"><h4>No active employees</h4><p>Ask an admin to add employees first.</p></div>
+                                </c:when>
+                                <c:otherwise>
+                                    <div id="formTeamPicker">
+                                        <input class="form-control" type="search" id="formTeamSearch" placeholder="Search employees" aria-label="Search employees" style="max-width:320px;">
+                                        <ul class="picker-list">
+                                            <c:forEach var="e" items="${allEmployees}">
+                                                <c:set var="ld" value="${workload[e.id]}"/>
+                                                <li>
+                                                    <label class="picker-row">
+                                                        <input type="checkbox" class="picker-check" name="teamUserId" value="${e.id}" ${pickedTeam.contains(e.id) ? 'checked' : ''}>
+                                                        <span class="picker-circle" aria-hidden="true"></span>
+                                                        <span class="picker-info">
+                                                            <span class="picker-name"><c:out value="${e.fullName}"/></span>
+                                                            <span class="small muted load-line"><c:out value="${empty e.employeeId ? '—' : e.employeeId}"/> &middot; <c:out value="${empty e.department ? '—' : e.department}"/></span>
+                                                            <span class="small muted load-line"><c:choose>
+                                                                <c:when test="${empty ld || ld.projectCount == 0}">Not on any other active project</c:when>
+                                                                <c:otherwise>On ${ld.projectCount} other project${ld.projectCount == 1 ? '' : 's'}: <c:out value="${ld.projectsText}"/></c:otherwise>
+                                                            </c:choose></span>
+                                                        </span>
+                                                        <span class="badge ${empty ld || ld.openItems == 0 ? 'badge-inactive' : 'badge-in_progress'}">${empty ld ? 0 : ld.openItems} open item${(empty ld ? 0 : ld.openItems) == 1 ? '' : 's'}</span>
+                                                    </label>
+                                                </li>
+                                            </c:forEach>
+                                        </ul>
+                                        <div class="small muted" id="formTeamCount" style="margin-top:8px;">No one selected</div>
+                                    </div>
+                                </c:otherwise>
+                            </c:choose>
+                        </div>
+                        </c:if>
 
                         <div class="form-actions">
                             <button type="submit" class="btn btn-primary" data-loading-btn data-loading-text="Saving...">${mode == 'edit' ? 'Save changes' : 'Create project'}</button>

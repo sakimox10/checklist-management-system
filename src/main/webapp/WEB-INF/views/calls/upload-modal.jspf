@@ -1,0 +1,66 @@
+<%-- Upload call popup. Needs: clients, today, maxMb; optional: myProjects (choose a project), uploadProject (fixed project) --%>
+<div class="modal-overlay" id="callUploadModal" aria-hidden="true">
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="callUploadTitle">
+        <h3 id="callUploadTitle">Upload call</h3>
+        <p>Upload the recording of a call with a client. The AI on this computer writes the transcript and a requirements draft for you to check. The client never sees any of it.</p>
+        <form method="post" action="${pageContext.request.contextPath}/calls" enctype="multipart/form-data" id="callUploadForm" data-validate novalidate>
+            <input type="hidden" name="_csrf" value="${csrfToken}">
+            <c:choose>
+                <c:when test="${not empty uploadProject}">
+                    <input type="hidden" name="projectId" value="${uploadProject.id}">
+                    <input type="hidden" name="returnTo" value="/manager/projects/${uploadProject.id}">
+                    <p class="small muted" style="margin-top:0;">For project <strong><c:out value="${uploadProject.projectName}"/></strong> (client: <c:out value="${uploadProject.clientName}"/>).</p>
+                </c:when>
+                <c:otherwise>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label" for="callClientUser">Client account</label>
+                            <select class="form-control" id="callClientUser" name="clientUserId">
+                                <option value="">No account yet</option>
+                                <c:forEach var="cl" items="${clients}">
+                                    <option value="${cl.id}"><c:out value="${empty cl.companyName ? cl.fullName : cl.companyName}"/> (<c:out value="${cl.fullName}"/>)</option>
+                                </c:forEach>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="callClientName">Client name</label>
+                            <input class="form-control" id="callClientName" name="clientName" maxlength="160" placeholder="Needed if there's no account">
+                        </div>
+                    </div>
+                    <c:if test="${not empty myProjects}">
+                        <div class="form-group">
+                            <label class="form-label" for="callProject">Project (optional)</label>
+                            <select class="form-control" id="callProject" name="projectId">
+                                <option value="">Not yet, I'll create or choose a project after approving</option>
+                                <c:forEach var="mp" items="${myProjects}">
+                                    <option value="${mp.id}"><c:out value="${mp.projectCode}"/> · <c:out value="${mp.projectName}"/></option>
+                                </c:forEach>
+                            </select>
+                        </div>
+                    </c:if>
+                </c:otherwise>
+            </c:choose>
+            <div class="form-row">
+                <div class="form-group">
+                    <label class="form-label" for="callDate">Call date <span class="req">*</span></label>
+                    <input class="form-control" type="date" id="callDate" name="callDate" value="${today}" max="${today}" data-required>
+                    <div class="field-error"></div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="callTitle">Title</label>
+                    <input class="form-control" id="callTitle" name="title" maxlength="200" placeholder="Leave empty for &quot;Call with ... on ...&quot;">
+                </div>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="callFile">Recording <span class="req">*</span></label>
+                <input class="form-control" type="file" id="callFile" name="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.mp4,.webm,.ogg,.aac,.flac" data-required data-max-bytes="${maxMb * 1024 * 1024}">
+                <div class="field-error"></div>
+                <div class="form-hint">Audio or video, such as MP3, M4A, WAV or MP4, up to ${maxMb} MB. The recording is kept after the transcript is made.</div>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" data-modal-close="callUploadModal">Cancel</button>
+                <button type="submit" class="btn btn-primary" data-loading-btn data-loading-text="Uploading...">Upload</button>
+            </div>
+        </form>
+    </div>
+</div>

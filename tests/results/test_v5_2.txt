@@ -1,0 +1,118 @@
+PASS demo_data.sql runs and says it loaded
+PASS second run changes nothing and says so
+PASS existing users unchanged
+PASS existing projects unchanged
+PASS 10 demo users, 4 projects, 4 templates
+PASS demo Employee IDs continue after the existing ones (EMP004..EMP009)
+PASS employee ID counter moved on
+PASS demo Employee IDs registered
+PASS each project linked to its client login
+PASS items cover every status
+PASS two items overdue
+PASS assignee list matches the main assignee
+PASS one item has two people
+PASS team members cover every assignee
+PASS versions numbered and current_version right
+PASS nothing dated in the future of 21 Dec 2026
+PASS no real-looking mail domains
+PASS audit log and project activity filled
+PASS one sample PDF per version
+PASS sample PDFs match their size and SHA-256 and the app's file-name rule
+PASS kiran.kumar logs in with Demo@2026
+PASS priya.sharma logs in with Demo@2026
+PASS rahul.reddy logs in with Demo@2026
+PASS anjali.rao logs in with Demo@2026
+PASS saiteja.goud logs in with Demo@2026
+PASS divya.nair logs in with Demo@2026
+PASS arjun.varma logs in with Demo@2026
+PASS client lakshmi.prasad logs in
+PASS client imran logs in
+PASS deactivated Harish can't log in
+PASS kiran.kumar opens /admin/dashboard
+PASS kiran.kumar opens /admin/users
+PASS kiran.kumar opens /admin/templates
+PASS kiran.kumar opens /audit-logs
+PASS kiran.kumar opens /manager/projects
+PASS kiran.kumar opens /manager/projects/5
+PASS kiran.kumar opens /reviews
+PASS kiran.kumar opens /settings
+PASS kiran.kumar opens /profile
+PASS priya.sharma opens /manager/dashboard
+PASS priya.sharma opens /manager/projects
+PASS priya.sharma opens /reviews
+PASS priya.sharma opens /audit-logs
+PASS priya.sharma opens /settings
+PASS priya.sharma opens /calls
+PASS priya.sharma opens /manager/projects/new
+PASS priya.sharma opens /manager/projects/5
+PASS priya.sharma opens /manager/projects/6
+PASS priya.sharma opens /manager/projects/7
+PASS priya.sharma opens /manager/projects/8
+PASS rahul.reddy opens /employee/home
+PASS rahul.reddy opens /employee/projects
+PASS rahul.reddy opens /employee/uploads
+PASS rahul.reddy opens /employee/projects/5
+PASS rahul.reddy opens /employee/projects/7
+PASS rahul.reddy opens /settings
+PASS divya.nair opens /employee/home
+PASS divya.nair opens /employee/projects
+PASS divya.nair opens /employee/projects/6
+PASS divya.nair opens /employee/projects/8
+PASS lakshmi.prasad opens /client/dashboard
+PASS lakshmi.prasad opens /client/projects
+PASS lakshmi.prasad opens /client/projects/5
+PASS lakshmi.prasad opens /client/projects/6
+PASS lakshmi.prasad opens /settings
+PASS imran opens /client/dashboard
+PASS imran opens /client/projects
+PASS imran opens /client/projects/7
+PASS imran opens /client/projects/8
+PASS manager sees all 4 demo projects
+PASS Review Queue: submitted and under review items
+PASS Review Queue: client's change request shows
+PASS project page shows items, team and client
+PASS project activity shows the story
+PASS admin Users page lists demo people
+PASS 4 demo templates listed
+PASS Audit Logs show demo actions with India times
+PASS Rahul's My Work shows his items
+PASS Sri Lakshmi client sees only its 2 projects
+PASS Agro Foods client sees only its 2 projects
+PASS client sees the shared ARN document
+PASS client never sees internal documents
+PASS manager downloads every version of every sample PDF
+PASS client downloads the shared document
+PASS manager approves the item under review
+PASS resubmit without a new version is still blocked
+PASS Rahul's upload becomes v2 of the reconciliation
+PASS then he can resubmit
+PASS client sees the shared GSTR copies with its change request
+PASS remove refuses when a demo user is on your own project
+PASS scratch table cleaned up after refusing
+PASS remove works
+PASS everything else is back to how it was
+PASS no demo rows left anywhere
+PASS remove again says nothing found
+PASS demo loads again after removing
+PASS reloaded demo gets fresh Employee IDs (old ones not reused)
+PASS fix moves the one old archive
+PASS old archive time now 5:30 later
+PASS archive with a reason (v4 or later) untouched
+PASS 'last updated' times unchanged
+PASS second run does nothing
+PASS archived list shows 18 Dec, 4:30 PM
+PASS fix on an empty database: 0 projects, no error
+PASS demo loads on a brand-new database
+PASS fresh install: Employee IDs start at EMP001
+PASS demo admin is the only admin and can log in
+PASS setup script runs
+PASS setup script saved a backup in old-zips/
+PASS backup holds the data from before
+PASS setup script fixed the old archive time
+PASS setup script copied PDFs to UPLOAD_DIR from local.env
+PASS setup script loaded the demo
+PASS no password file left behind
+PASS setup script a second time: no double fix, no double demo
+PASS wrong password stops before anything
+PASS setup script --remove-demo removes it
+117 of 117 checks passed

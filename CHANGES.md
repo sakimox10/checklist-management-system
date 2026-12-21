@@ -1,3 +1,93 @@
+# CHANGES: version 5.2 (21 Dec 2026)
+
+Built on version 5.1. No change to the Java code or pages. Database scripts and docs only.
+
+1. **Demo data** that looks like a real firm's work: `database/demo_data.sql` with sample PDFs in `database/demo_files/`.
+   1 admin, 1 manager, 6 employees (1 deactivated), 2 clients with portal logins (Sri Lakshmi Textiles Pvt Ltd,
+   Hyderabad Agro Foods), 4 templates (GSTR-9, quarterly TDS, GST additional place of business, ROC AOC-4 and MGT-7) and
+   4 projects, 2 per client, with items in every status, versions, reviews, client answers, comments, Project Activity and
+   Audit Logs. Password `Demo@2026` for every demo login; list in README, "Demo data". It only adds rows, does nothing when run
+   twice, and is all-or-nothing. `database/demo_data_remove.sql` takes it out again (and refuses if a demo person is used in your
+   own projects). No Client calls entry, since a call needs a real recording.
+2. **Old archive times fixed:** projects archived before v4 showed their archive time 5 h 30 min early.
+   `database/fix_v5_2_old_archive_times.sql` moves only archived projects without an archive reason (v4 made the reason
+   required, so those are exactly the old ones), keeps "last updated" as it was, and records that it ran so a second run
+   changes nothing.
+3. **`database/v5_2_setup.sh`** (macOS/Linux) does it all in one go: asks for the MySQL password once, saves a backup to
+   `old-zips/`, runs the fix, copies the sample PDFs to your UPLOAD_DIR (from `config/local.env`, default `~/checklist-uploads`)
+   and loads the demo. `--remove-demo` takes the demo out again.
+
+Tests: 838 of 838 automated checks pass (721 earlier + 117 new in `tests/test_v5_2.py`), plus 13 real-browser checks of the demo
+(`tests/browser_v5_2.js`). Tested on a cloud test server set up like your Mac, not on your Mac itself.
+
+# CHANGES: version 5.1 (21 Dec 2026)
+
+Built on version 5. Only the Client calls transcription changed; nothing else behaves differently. No database change.
+
+1. **Hint words for Whisper** (so it writes "PAN card", not "PAN cat"): a short list of terms is given to Whisper as its
+   initial prompt on every call. Built-in list for an Indian compliance firm (PAN card, Aadhaar, GST, GSTIN, GSTR-1, GSTR-3B,
+   TDS, TAN, ITR, Form 16, ROC, MCA, DIN, DSC, MSME, Udyam, EPF, ESIC, FSSAI, LUT, e-way bill, KYC and more).
+   Change it with `WHISPER_HINTS="..."` in `config/local.env`, or `WHISPER_HINTS=none` to turn it off. With openai-whisper
+   20250625 or newer, the words are repeated for every 30-second part of the call (the app checks the version itself).
+2. **Faster Whisper on Apple chips (optional):** `WHISPER_ENGINE=mlx` uses MLX Whisper (`pipx install mlx-whisper`), usually
+   several times faster on an M-series Mac. Same hint words and language. If it isn't installed, or fails on a call, the normal
+   `whisper` is used, so nothing breaks. `WHISPER_MODEL=turbo` picks large-v3-turbo on MLX. The draft's "written by" line
+   now says which Whisper made the transcript (for example "MLX Whisper small").
+3. **README** ("AI setup"): hint words, MLX install steps, faster-whisper for an NVIDIA server, and the limit that an
+   hour-long call can't be transcribed in 1 to 2 minutes on a laptop.
+
+Tests: new `tests/test_v5_1.py` with a stand-in for MLX Whisper (`tests/fake_mlx_whisper.py`); all earlier suites still pass.
+
+# CHANGES: version 5 (21 Dec 2026)
+
+Built on version 4 (the copy installed on your Mac). Nothing was removed. Tested on a cloud test server set up like your
+Mac, with stand-in programs for Whisper, Ollama and the mail server, not on your Mac itself.
+
+## What changed
+1. **Settings works for all 4 roles** (clients can open it now). Two cards:
+   - **Change password:** current password, new password, confirm. Same rules as everywhere (8+ characters, upper, lower,
+     number, special). Wrong current password, mismatch, weak or unchanged passwords are refused with a clear message.
+     A change is written to Audit Logs (never the password), old emailed reset links stop working, and a safety email goes out.
+   - **Email alerts:** on/off switches. Each role sees only its own alerts. All are on until someone turns them off.
+   Your details stay on the Profile page.
+2. **Alert emails** through the existing mail code (`MailService`), only when SMTP is set in `config/local.env`:
+   - Employee: work assigned to me, changes requested on my work (with the comment), my work approved
+   - Manager: work submitted for my review, client asked for changes, call draft ready
+   - Client: a new document is ready to check
+   - Everyone: "your password was changed"
+   Nobody is emailed about their own action. Emails go out in the background. Forgot password stays an emailed one-time link.
+3. **Client calls** (new item in the Manager menu, `/calls`; Admin sees every call, read only):
+   - **Upload call:** client account (or a typed name), call date, optional title, the recording (MP3, M4A, WAV, MP4 and
+     other audio/video, up to 300 MB). Also from a project's new **Client calls** tab, so later calls join that project.
+   - **The AI, on this computer only:** Whisper ("small") makes the transcript with times; Llama 3.1 8B through Ollama writes
+     the draft: summary, requirements, documents the client must provide, dates, open questions, each line with the time
+     it came from, like [03:12]. It runs in the background, one call at a time; the page updates by itself.
+   - **Open a call:** recording player and transcript on the left (click any time to hear that moment), the editable draft
+     on the right. Save draft, then Approve (it can't be changed after approval). If the AI fails, the reason is shown with
+     Try again. Without Whisper/Ollama the page says "AI not set up" and you can type the draft yourself.
+   - **After approval:** Create project from this call (the form is filled in from the call), or Add to existing project.
+   - Statuses: Waiting for AI, Transcribing, Writing draft, Draft ready, Approved, Failed. Recordings are kept.
+   - Who sees what: managers (their calls and calls on their projects), admins (all, read only), employees only the approved
+     requirements on the project page and only if they're on the team, clients never.
+4. **Pick the team when creating a project:** the new-project form has a Team section listing every active employee with
+   the other active projects they're on and how many open checklist items they hold. Tick several people. The Add to team
+   popup on the Team tab shows the same workload line.
+5. **Manager dashboard:** a small "calls waiting for review" count with a link to Client calls. Nothing else changed there.
+6. **README:** email setup (Gmail App Password) and AI setup steps for a Mac (ffmpeg, Whisper, Ollama, `ollama pull llama3.1:8b`).
+
+## Database
+Run **one new script** on your existing database: `database/migration_v5_settings_emails_calls.sql` (after v4).
+It only adds two tables: `user_notification_prefs` (alert switches) and `client_calls` (recordings, transcripts, drafts).
+No DROP, no DELETE, no ALTER; safe to run twice (tested). If you forget it, the "Database upgrade needed" page appears.
+
+## Tests (cloud test server)
+All earlier checks still pass, plus `tests/test_v5.py` (Settings for each role, password rules, alert switches and emails,
+Client calls with stand-in Whisper/Ollama: upload, transcript, draft, failure and Try again, approve, create project with
+team, add to project, recording playback with byte ranges, and who can see what). See `tests/results/SUMMARY.md`.
+The real Whisper and Llama were not run here (too large for the test server); test them on your Mac after the setup steps.
+
+---------------------------------------------------------------------------------------------------
+
 # CHANGES: version 4 (19 Dec 2026)
 
 Built on version 3 (the copy you installed and pushed today). Nothing was removed. Tested on a cloud test server set up like

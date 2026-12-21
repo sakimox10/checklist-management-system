@@ -109,10 +109,10 @@ public class AuthFilter implements Filter {
             req.getRequestDispatcher("/WEB-INF/views/error-403.jsp").forward(req, resp);
             return;
         }
-        // settings is internal/admin-manager-employee only; profile is allowed for all roles
-        if (path.equals("/settings") && user.getRole() == Role.CLIENT) {
+        // Client calls: managers (and admins, read only). Employees see approved requirements on their project page; clients never.
+        if ((path.equals("/calls") || path.startsWith("/calls/")) && user.getRole() != Role.ADMIN && user.getRole() != Role.MANAGER) {
             resp.setStatus(403);
-            req.setAttribute("errorMessage", "You do not have permission to access this page.");
+            req.setAttribute("errorMessage", "Only managers and administrators can open client calls.");
             req.getRequestDispatcher("/WEB-INF/views/error-403.jsp").forward(req, resp);
             return;
         }

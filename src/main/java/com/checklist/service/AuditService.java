@@ -17,6 +17,7 @@ public class AuditService {
     public static final String M_DOCUMENTS = "DOCUMENTS";
     public static final String M_REVIEW = "REVIEW";
     public static final String M_TEMPLATES = "CHECKLIST_TEMPLATES";
+    public static final String M_CALLS = "CLIENT_CALLS";
 
     private final AuditLogDao dao = new AuditLogDao();
 

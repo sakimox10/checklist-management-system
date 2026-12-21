@@ -21,6 +21,7 @@ public class ChecklistService {
     private final UserDao userDao = new UserDao();
     private final ActivityLogDao logDao = new ActivityLogDao();
     private final AuditService audit = new AuditService();
+    private final AlertService alerts = new AlertService();
 
     public static final String MSG_CONFLICT = "This item was changed by someone else a moment ago. Please refresh and try again.";
 
@@ -235,6 +236,9 @@ public class ChecklistService {
         audit.entry(actor, action, AuditService.M_CHECKLIST).record("CHECKLIST_ITEM", itemId).project(p.getId())
                 .change(before.isEmpty() ? null : before, after.isEmpty() ? null : after).write();
         if (wanted.isEmpty()) return Result.ok("The item is open again for the team.", itemId);
+        java.util.List<Long> added = new java.util.ArrayList<>(wanted);
+        added.removeAll(current);
+        if (!added.isEmpty()) alerts.itemAssigned(actor, p, i, added);
         return Result.ok("Assigned to " + after.replaceAll(" \\([^)]*\\)", "") + ".", itemId);
     }
 
@@ -323,6 +327,7 @@ public class ChecklistService {
         logDao.log(actor.getId(), "CHECKLIST_ITEM_SUBMITTED", "PROJECT", i.getProjectId(), actor.getFullName() + " submitted \"" + i.getTitle() + "\" for review");
         audit.entry(actor, "CHECKLIST_ITEM_SUBMITTED", AuditService.M_CHECKLIST).record("CHECKLIST_ITEM", itemId).project(i.getProjectId())
                 .change(s.getLabel(), ChecklistStatus.SUBMITTED.getLabel()).write();
+        alerts.itemSubmitted(actor, project(i.getProjectId()), i);
         return Result.ok("Submitted for review.", itemId);
     }
 
@@ -383,6 +388,15 @@ public class ChecklistService {
                 (to == ChecklistStatus.APPROVED ? "Approved \"" : "Requested changes on \"") + i.getTitle() + "\"");
         audit.entry(actor, action, AuditService.M_REVIEW).record("CHECKLIST_ITEM", itemId).project(p.getId())
                 .change(from.getLabel(), to.getLabel()).reason(comment).write();
+        if (to == ChecklistStatus.APPROVED) {
+            alerts.itemApproved(actor, p, i);
+            if (i.isClientVisible()) {
+                for (ChecklistDocument d : new DocumentDao().forItem(itemId))
+                    if (d.isClientVisible()) { alerts.documentShared(actor, p, i.getTitle()); break; }
+            }
+        } else {
+            alerts.changesRequested(actor, p, i, comment);
+        }
         return Result.ok(to == ChecklistStatus.APPROVED ? "Item approved." : "Changes requested. The assignee will see your comment.", itemId);
     }
 

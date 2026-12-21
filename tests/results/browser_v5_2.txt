@@ -1,0 +1,14 @@
+PASS manager-dashboard: opens and shows Priya Sharma
+PASS manager-projects: opens and shows GST Annual Return FY 2025-26 / Sri Lakshmi Textiles Pvt Ltd / Hyderabad Agro Foods
+PASS project-gstr9: opens and shows Reconcile GSTR-2B with the purchase register / Changes Requested / Under Review
+PASS overdue item shows its date in red
+PASS project-medchal: opens and shows latest electricity bill / Not Applicable
+PASS review-queue: opens and shows Collect vendor payment details for the quarter / March 2026 GSTR-1 is missing
+PASS audit-logs: opens and shows Priya Sharma
+PASS admin-users: opens and shows Rahul Reddy / Harish Babu / Mohammed Imran
+PASS admin-templates: opens and shows Quarterly TDS Return (24Q and 26Q)
+PASS employee-home: opens and shows Reconcile GSTR-2B with the purchase register
+PASS client-gstr9: opens and shows GSTR-1 and GSTR-3B filed returns FY 2025-26
+PASS client-medchal: opens and shows REG-14 amendment ARN acknowledgement
+PASS no script errors on any page
+13 of 13 browser checks passed

@@ -9,7 +9,7 @@ cd "$HERE/.." && mvn -q -B clean package -DskipTests || exit 1
 bash "$HERE/reset_test_db.sh" >/dev/null 2>&1  # schema first, so the app starts on a current database
 bash "$HERE/deploy.sh"
 status=0
-for t in test_phase_b_users_audit test_phase_cd_projects_checklist test_phase_e_documents test_phase_fg_reviews_reset test_e2e_all_roles test_team_picker test_v3_changes test_v4_fixes; do
+for t in test_phase_b_users_audit test_phase_cd_projects_checklist test_phase_e_documents test_phase_fg_reviews_reset test_e2e_all_roles test_team_picker test_v3_changes test_v4_fixes test_v5 test_v5_1 test_v5_2; do
   bash "$HERE/reset_test_db.sh" >/dev/null 2>&1
   rm -rf "${UPLOAD_DIR:-/tmp/cms-uploads}"/*
   python3 "$HERE/$t.py" > "$HERE/results/$t.txt" 2>&1 || status=1

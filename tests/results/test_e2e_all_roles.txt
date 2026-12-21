@@ -4,11 +4,11 @@ PASS employee signs in
 PASS client signs in
 PASS wrong password refused
 PASS inactive account cannot sign in
-PASS Admin: every sidebar page opens (9 pages)
+PASS Admin: every sidebar page opens (10 pages)
 PASS admin menu has users, projects, archived, templates, review queue, audit logs
-PASS Manager: every sidebar page opens (7 pages)
+PASS Manager: every sidebar page opens (8 pages)
 PASS Employee: every sidebar page opens (5 pages)
-PASS Client: every sidebar page opens (3 pages)
+PASS Client: every sidebar page opens (4 pages)
 PASS client menu shows no internal pages
 PASS admin creates employee with next Employee ID
 PASS new employee signs in

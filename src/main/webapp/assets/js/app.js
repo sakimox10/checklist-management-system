@@ -286,7 +286,7 @@ var CmsText = (function () {
       var max = parseInt(input.getAttribute('data-max-bytes'), 10);
       var f = input.files && input.files[0];
       if (f && f.size > max) {
-        input.setCustomValidity('Files must be 10 MB or smaller.');
+        input.setCustomValidity('Files must be ' + Math.round(max / 1048576) + ' MB or smaller.');
         input.reportValidity();
       } else {
         input.setCustomValidity('');
@@ -808,4 +808,111 @@ var CmsPop = (function () {
   modal.querySelectorAll('[data-archive-close]').forEach(function (b) { b.addEventListener('click', close); });
   modal.addEventListener('click', function (e) { if (e.target === modal) close(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+})();
+
+// v5: simple popups opened by [data-modal-open="id"] and closed by [data-modal-close]
+(function () {
+  function close(m) { m.classList.remove('show'); }
+  document.querySelectorAll('[data-modal-open]').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      var m = document.getElementById(b.getAttribute('data-modal-open'));
+      if (!m) return;
+      e.preventDefault();
+      m.classList.add('show');
+      var f = m.querySelector('input:not([type=hidden]), select, textarea');
+      if (f) f.focus();
+    });
+  });
+  document.querySelectorAll('[data-modal-close]').forEach(function (b) {
+    b.addEventListener('click', function () { var m = document.getElementById(b.getAttribute('data-modal-close')); if (m) close(m); });
+  });
+  document.querySelectorAll('.modal-overlay').forEach(function (m) {
+    if (!m.querySelector('[data-modal-close]')) return;
+    m.addEventListener('click', function (e) { if (e.target === m) close(m); });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    document.querySelectorAll('.modal-overlay.show').forEach(function (m) { if (m.querySelector('[data-modal-close]')) close(m); });
+  });
+})();
+
+// v5: Client calls. Times jump the recording; the page refreshes itself while the AI works.
+(function () {
+  var audio = document.getElementById('callAudio');
+  var list = document.getElementById('transcriptList');
+  var rows = list ? Array.prototype.slice.call(list.querySelectorAll('li[data-start]')) : [];
+  function rowFor(sec) {
+    var best = null;
+    rows.forEach(function (r) { if (parseFloat(r.getAttribute('data-start')) <= sec + 0.5) best = r; });
+    return best;
+  }
+  document.querySelectorAll('[data-seek]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var sec = parseFloat(b.getAttribute('data-seek')) || 0;
+      var row = rowFor(sec);
+      rows.forEach(function (r) { r.classList.remove('is-target'); });
+      if (row) {
+        row.classList.add('is-target');
+        if (list) list.scrollTop = row.offsetTop - list.offsetTop - 40;
+      }
+      if (audio) {
+        try { audio.currentTime = sec; } catch (e) { /* metadata not loaded yet */ }
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () {});
+      }
+    });
+  });
+  if (audio && rows.length) {
+    var last = null;
+    audio.addEventListener('timeupdate', function () {
+      var row = rowFor(audio.currentTime);
+      if (row === last) return;
+      if (last) last.classList.remove('is-current');
+      if (row) row.classList.add('is-current');
+      last = row;
+    });
+  }
+  var approve = document.querySelector('[data-call-approve]');
+  var modal = document.getElementById('approveModal');
+  if (approve && modal) {
+    approve.addEventListener('click', function () { modal.classList.add('show'); });
+    document.getElementById('approveConfirm').addEventListener('click', function () {
+      var form = document.getElementById('draftForm');
+      form.action = approve.getAttribute('data-call-approve');
+      form.submit();
+    });
+  }
+  var poll = document.querySelector('[data-call-poll]');
+  if (poll) {
+    var id = poll.getAttribute('data-call-poll'), was = poll.getAttribute('data-call-status');
+    var base = location.pathname.replace(/\/calls\/\d+.*$/, '');
+    setInterval(function () {
+      fetch(base + '/calls/' + id + '/status', { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && j.status !== was) location.reload(); })
+        .catch(function () {});
+    }, 5000);
+  }
+  var auto = document.querySelector('[data-auto-refresh]');
+  if (auto) setTimeout(function () { location.reload(); }, (parseInt(auto.getAttribute('data-auto-refresh'), 10) || 10) * 1000);
+})();
+
+// v5: team picker on the new-project form: count and search
+(function () {
+  var box = document.getElementById('formTeamPicker');
+  if (!box) return;
+  var count = document.getElementById('formTeamCount');
+  var search = document.getElementById('formTeamSearch');
+  function refresh() {
+    var n = box.querySelectorAll('.picker-check:checked').length;
+    count.textContent = n === 0 ? 'No one selected' : (n + ' selected');
+  }
+  box.querySelectorAll('.picker-check').forEach(function (c) { c.addEventListener('change', refresh); });
+  if (search) search.addEventListener('input', function () {
+    var q = search.value.trim().toLowerCase();
+    box.querySelectorAll('.picker-list li').forEach(function (li) {
+      li.style.display = !q || li.textContent.toLowerCase().indexOf(q) >= 0 ? '' : 'none';
+    });
+  });
+  refresh();
 })();

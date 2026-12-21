@@ -21,7 +21,9 @@ public final class SchemaCheck {
             "audit_logs", "password_reset_tokens", "project_members", "checklist_templates", "checklist_template_sections",
             "checklist_template_items", "project_checklist_items", "checklist_item_comments", "checklist_item_reviews",
             "checklist_documents", "checklist_document_versions", "checklist_item_assignees", "client_document_views",
-            "client_document_feedback"};
+            "client_document_feedback",
+            // v5 (migration_v5_settings_emails_calls.sql)
+            "user_notification_prefs", "client_calls"};
     private static final String[][] COLUMNS = {
             {"users", "employee_id"}, {"users", "company_name"}, {"projects", "client_user_id"}, {"projects", "is_archived"},
             {"projects", "previous_status"}, {"projects", "archived_at"}, {"projects", "archived_by"},

@@ -98,6 +98,7 @@
                     <button type="button" class="tab-btn" data-tab="details">Project Details</button>
                     <button type="button" class="tab-btn" data-tab="checklist">Checklist (${progress[0]})</button>
                     <button type="button" class="tab-btn" data-tab="team">Team (${fn:length(members)})</button>
+                    <button type="button" class="tab-btn" data-tab="calls">Client calls (${fn:length(projectCalls)})</button>
                     <button type="button" class="tab-btn" data-tab="activity">Activity</button>
                 </div>
 
@@ -279,6 +280,33 @@
                     </c:choose>
                 </div>
 
+                <div class="tab-panel" data-tab-panel="calls" id="calls">
+                    <p class="small muted" style="margin-top:0;">Recorded calls with the client, their transcript and the requirements draft. The team sees only approved requirements; the client sees none of this.</p>
+                    <c:if test="${canUploadCall}">
+                        <div style="margin-bottom:16px;"><button type="button" class="btn btn-primary btn-sm" data-modal-open="callUploadModal">Upload call</button></div>
+                    </c:if>
+                    <c:choose>
+                        <c:when test="${empty projectCalls}">
+                            <div class="empty-state"><h4>No calls yet</h4><p>${canUploadCall ? 'Upload a call with the client to get a transcript and a requirements draft.' : 'Calls added by the project manager appear here.'}</p></div>
+                        </c:when>
+                        <c:otherwise>
+                            <div class="table-wrap"><table>
+                                <thead><tr><th>Call</th><th>Call date</th><th>Status</th><th></th></tr></thead>
+                                <tbody>
+                                <c:forEach var="pc" items="${projectCalls}">
+                                    <tr>
+                                        <td><c:out value="${pc.title}"/></td>
+                                        <td class="nowrap"><c:out value="${pc.callDateText}"/></td>
+                                        <td><span class="badge ${pc.status.badge}"><c:out value="${pc.status.label}"/></span></td>
+                                        <td><a class="btn btn-secondary btn-sm" href="${pageContext.request.contextPath}/calls/${pc.id}">Open</a></td>
+                                    </tr>
+                                </c:forEach>
+                                </tbody>
+                            </table></div>
+                        </c:otherwise>
+                    </c:choose>
+                </div>
+
                 <div class="tab-panel" data-tab-panel="activity">
                     <c:choose>
                         <c:when test="${empty activities}">
@@ -332,6 +360,12 @@
                                     <span class="picker-info">
                                         <span class="picker-name"><c:out value="${e.fullName}"/></span>
                                         <span class="small muted"><c:out value="${empty e.employeeId ? '—' : e.employeeId}"/> &middot; <c:out value="${empty e.department ? '—' : e.department}"/></span>
+                                        <c:if test="${!onTeam}"><c:set var="ld" value="${workload[e.id]}"/>
+                                            <span class="small muted load-line"><c:choose>
+                                                <c:when test="${empty ld || ld.projectCount == 0}">Not on any other active project</c:when>
+                                                <c:otherwise>On ${ld.projectCount} other project${ld.projectCount == 1 ? '' : 's'}: <c:out value="${ld.projectsText}"/></c:otherwise>
+                                            </c:choose> &middot; ${empty ld ? 0 : ld.openItems} open item${(empty ld ? 0 : ld.openItems) == 1 ? '' : 's'}</span>
+                                        </c:if>
                                     </span>
                                     <c:if test="${onTeam}"><span class="badge badge-inactive">On team</span></c:if>
                                 </label>
@@ -382,6 +416,7 @@
 </div>
 </c:if>
 <%@ include file="/WEB-INF/views/common/confirm-modal.jspf" %>
+<c:if test="${canUploadCall}"><%@ include file="/WEB-INF/views/calls/upload-modal.jspf" %></c:if>
 <c:if test="${canManage && !project.archived}"><%@ include file="/WEB-INF/views/manager/archive-modal.jspf" %></c:if>
 <script src="${pageContext.request.contextPath}/assets/js/app.js?v=${applicationScope.assetVersion}"></script>
 </body>

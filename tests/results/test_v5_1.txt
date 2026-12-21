@@ -1,0 +1,35 @@
+PASS hints: call drafted with default settings
+PASS hints: default words passed as Whisper's initial prompt
+PASS hints: prompt stays short enough for Whisper
+PASS hints: repeated for every part when Whisper supports it
+PASS hints: normal whisper still gets model and JSON output
+PASS label: draft says which Whisper wrote it
+PASS status: AI ready with the normal whisper
+PASS hints: own list cleaned (spaces, quotes, repeats, empty)
+PASS hints: older whisper gets no --carry_initial_prompt (would stop it)
+PASS hints: WHISPER_HINTS=none sends no prompt
+PASS custom command: {prompt} and its flag left out when there are no hints
+PASS custom command: still used first even when MLX is chosen
+PASS hints: a very long list is cut to fit (whole words only)
+PASS mlx: AI ready with MLX Whisper
+PASS mlx: MLX Whisper made the transcript
+PASS mlx: small model mapped to the MLX one
+PASS mlx: MLX's own option names used
+PASS mlx: hint words passed to MLX too
+PASS mlx: transcript saved
+PASS mlx: draft says MLX Whisper
+PASS mlx: when MLX fails, the normal whisper is tried and works
+PASS mlx: that draft says the normal Whisper
+PASS mlx: when both fail, the call fails with the reason
+PASS mlx: turbo maps to whisper-large-v3-turbo
+PASS mlx: label shows turbo
+PASS mlx: WHISPER_MLX_MODEL used as given, language passed
+PASS mlx: label shows that model
+PASS fallback: MLX missing but normal whisper there -> AI still ready
+PASS fallback: normal whisper used with the same model
+PASS fallback: neither installed -> AI not set up, naming both programs
+PASS engine: an unknown WHISPER_ENGINE means the normal whisper
+PASS docs: local.env.example has WHISPER_HINTS and WHISPER_ENGINE
+PASS docs: README has hint words, MLX steps, server note and the time limit
+
+33 of 33 checks passed

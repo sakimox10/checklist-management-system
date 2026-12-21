@@ -77,6 +77,45 @@ public class ProjectMemberDao {
         }
     }
 
+    /** What each active employee is already doing: their other active projects and how many open items they hold. */
+    public static class Load {
+        public final java.util.List<String> projects = new java.util.ArrayList<>();
+        public int openItems;
+        public java.util.List<String> getProjects() { return projects; }
+        public int getOpenItems() { return openItems; }
+        public int getProjectCount() { return projects.size(); }
+        public String getProjectsText() { return String.join(", ", projects); }
+    }
+
+    /** Workload of every active employee, leaving out the project being edited (null for a new project). */
+    public java.util.Map<Long, Load> workload(Long excludeProjectId) {
+        java.util.Map<Long, Load> out = new java.util.HashMap<>();
+        long ex = excludeProjectId == null ? -1 : excludeProjectId;
+        String p = "SELECT pm.user_id, p.project_code, p.project_name FROM project_members pm JOIN projects p ON p.id = pm.project_id " +
+                "JOIN users u ON u.id = pm.user_id WHERE u.role='EMPLOYEE' AND u.is_active=1 AND p.is_archived=0 " +
+                "AND p.status NOT IN ('COMPLETED','CANCELLED') AND p.id <> ? ORDER BY p.project_name";
+        String i = "SELECT a.user_id, COUNT(*) FROM checklist_item_assignees a JOIN project_checklist_items i ON i.id = a.item_id " +
+                "JOIN projects p ON p.id = i.project_id WHERE p.is_archived=0 AND p.id <> ? " +
+                "AND i.status NOT IN ('APPROVED','COMPLETED','NOT_APPLICABLE') GROUP BY a.user_id";
+        try (Connection c = DbUtil.getConnection()) {
+            try (PreparedStatement ps = c.prepareStatement(p)) {
+                ps.setLong(1, ex);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) out.computeIfAbsent(rs.getLong(1), k -> new Load()).projects.add(rs.getString(3));
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement(i)) {
+                ps.setLong(1, ex);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) out.computeIfAbsent(rs.getLong(1), k -> new Load()).openItems = rs.getInt(2);
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to read employee workload", e);
+        }
+        return out;
+    }
+
     private List<User> users(String sql, long projectId) {
         List<User> out = new ArrayList<>();
         try (Connection c = DbUtil.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {

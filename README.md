@@ -10,6 +10,9 @@ A Java 21 / Jakarta Servlets / JSP / MySQL web application (Maven WAR) implement
 - Evidence documents with versions, review queue (approve / request changes), client progress portal
 - Central Audit Logs, user deactivation history, Employee ID rules
 - Email-based password reset for all roles
+- Settings for every role: change password, email alerts on or off (v5)
+- Alert emails: work assigned, submitted for review, changes requested, approved, and more (v5, needs SMTP)
+- Client calls: upload a call recording, a local AI writes the transcript and a requirements draft, the manager approves it and turns it into a project with a team (v5, needs Whisper and Ollama on the computer)
 
 > **Upgrading an existing installation?** Read `CHANGES.md` first. Never run `database/schema.sql` on a database that holds data.
 
@@ -77,11 +80,16 @@ Start MySQL:
 - Windows: start the **MySQL** Windows service (Services app) or `net start MySQL80` (service name may vary)
 
 ### Existing database (keep your data)
-Follow **CHANGES.md**: back up with `mysqldump`, then run only
+Follow **CHANGES.md**: back up with `mysqldump`, then run the migrations you haven't run yet, in order:
 ```bash
 mysql -u root -p < database/migration_v2_checklist_platform.sql
+mysql -u root -p < database/migration_v3_workflow_updates.sql
+mysql -u root -p < database/migration_v4_fixes.sql
+mysql -u root -p < database/migration_v5_settings_emails_calls.sql
+mysql -u root -p < database/fix_v5_2_old_archive_times.sql   # v5.2: old archive times (fixes once, safe to repeat)
 ```
-It only adds tables/columns and can be run more than once.
+They only add tables/columns and can be run more than once.
+On macOS/Linux, `bash database/v5_2_setup.sh` does the v5.2 step for you: backup to `old-zips/`, the archive time fix and the demo data (see "Demo data").
 
 ### New, empty install only
 `schema.sql` **drops all application tables**. Use it only for a brand-new database:
@@ -112,7 +120,121 @@ You can also override with environment variables (useful for deployment):
 Copy `config/local.env.example` to `config/local.env` (ignored by Git) and fill in what you need; `./run.sh` loads it before starting Tomcat:
 - `UPLOAD_DIR`: folder for uploaded evidence files, outside the web app (default `~/checklist-uploads`). Back it up together with the database.
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`: email for password reset. Without `SMTP_HOST` and `SMTP_FROM` no email is sent and the Forgot password page says so.
-- `APP_BASE_URL`: address used in reset links (default `http://localhost:8080/checklist-management-system`).
+- `APP_BASE_URL`: address used in reset links and alert emails (default `http://localhost:8080/checklist-management-system`).
+- `WHISPER_COMMAND`, `WHISPER_MODEL`, `WHISPER_HINTS`, `WHISPER_ENGINE`, `OLLAMA_URL`, `OLLAMA_MODEL` and friends: the local AI for Client calls (see "AI setup" below).
+
+### Email setup (alert emails and Forgot password)
+Nothing is emailed until SMTP is set. The app works the same without it; Settings and Forgot password say email isn't set up.
+1. For testing with Gmail: turn on 2-Step Verification on the Google account, then create an **App Password** (Google Account > Security > App passwords). Use that 16-character password, not your normal one.
+2. In `config/local.env`:
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_STARTTLS=true
+   SMTP_USERNAME=your.address@gmail.com
+   SMTP_PASSWORD=your-16-character-app-password
+   SMTP_FROM=your.address@gmail.com
+   ```
+   For the company mail server, ask IT for the SMTP host, port and login and put those in instead.
+3. Stop Tomcat and run `./run.sh` again (settings are only read when Tomcat starts).
+4. Test: Forgot password with your own address, or assign an item to an employee whose email you can read.
+
+Alerts sent (each person can switch any of them off in Settings):
+- Employee: work assigned to me, changes requested on my work, my work approved
+- Manager: work submitted for my review, client asked for changes, call draft ready
+- Client: a new document is ready to check
+- Everyone: a safety email when their password is changed
+Nobody gets an email about something they did themselves. Emails go out in the background, so a slow mail server never slows the page.
+
+### AI setup (Client calls)
+The Client calls page uses two free AI tools that run **on this computer only**. No recording, transcript or draft is sent to any online service.
+- **Whisper** (by OpenAI) turns the recording into text with times. The "small" model is a good balance on a laptop.
+- **Llama 3.1 8B** (by Meta), run by **Ollama**, writes the requirements draft from the transcript. It needs about 8 GB of free memory, so a 16 GB Mac is fine.
+
+Without them the app still works: Client calls shows "AI not set up", and managers can upload calls and type the draft themselves.
+Anyone who clones the project from GitHub installs these tools on their own computer; they are not part of the project files.
+
+Mac steps (Terminal, with [Homebrew](https://brew.sh) installed):
+```bash
+brew install ffmpeg                 # Whisper uses it to read audio and video files
+brew install openai-whisper         # installs the "whisper" command
+brew install ollama                 # or download the Ollama app from ollama.com
+brew services start ollama          # or open the Ollama app; it runs at http://localhost:11434
+ollama pull llama3.1:8b             # one-time download, about 4.9 GB
+```
+Check them:
+```bash
+whisper --help | head -3            # prints usage
+ollama list                         # shows llama3.1:8b
+```
+The first transcription downloads the Whisper "small" model once (about 460 MB). After that, both run offline.
+
+Then restart the app (stop Tomcat, `./run.sh`). Open **Client calls** as a manager: the "AI not set up" note should be gone.
+If it isn't, the note says what's missing. Settings in `config/local.env` (all optional):
+- `WHISPER_COMMAND`: the whisper program, or its full path if the app can't find it (find it with `which whisper`). Default `whisper`.
+- `WHISPER_MODEL`: `tiny`, `base`, `small` (default), `medium`. Bigger is more accurate and slower.
+- `WHISPER_LANGUAGE`: such as `en` or `hi`. Empty lets Whisper detect the language.
+- `WHISPER_HINTS`: words Whisper should expect, such as PAN card, GST and TDS (see "Hint words" below). Default: a built-in list.
+- `WHISPER_ENGINE`: `openai` (default) or `mlx` for the faster MLX Whisper on Apple chips (see below).
+- `OLLAMA_URL`: default `http://localhost:11434`.
+- `OLLAMA_MODEL`: default `llama3.1:8b`. For a lighter, faster model use `llama3.2:3b` (run `ollama pull llama3.2:3b` first).
+- `OLLAMA_NUM_CTX`: how much text Llama reads at once, default 16384 (about an hour of talk). Longer calls are split into parts automatically.
+- `AI_TIMEOUT_MINUTES` (default 90), `CALL_MAX_MB` (largest upload, default 300), `AI_ENABLED=false` to switch the AI off.
+
+How long it takes: Whisper "small" can take roughly as long as the call itself on a laptop (less on newer Macs), and the draft a few more minutes. Try `WHISPER_MODEL=base` if it's too slow, or the faster MLX Whisper below.
+The page updates by itself; you can leave it and come back. One call is processed at a time.
+
+#### Hint words (so Whisper writes "PAN card", not "PAN cat")
+Whisper doesn't know compliance terms, so it can mishear them. The app gives Whisper a short list of words to expect
+(its "initial prompt") on every call. Without any setting it uses a built-in list for an Indian compliance firm:
+PAN card, Aadhaar, GST, GSTIN, GSTR-1, GSTR-3B, GSTR-9, TDS, TCS, TAN, ITR, Form 16, Form 26AS, ROC, MCA, CIN, DIN, DSC,
+AOC-4, MGT-7, MSME, Udyam, EPF, ESIC, professional tax, FSSAI, IEC, LUT, e-way bill, e-invoice, input tax credit, KYC.
+
+To use your own list, put it in `config/local.env` (comma-separated, inside quotes), then stop Tomcat and run `./run.sh`:
+```
+WHISPER_HINTS="PAN card, GST, GSTIN, TDS, Udyam, client names you hear often"
+```
+- `WHISPER_HINTS=none` sends no hint words.
+- Keep it to about 30 words. Whisper only reads a short prompt, so the app cuts a longer list (about 600 characters).
+- Hints make the right spelling more likely; they don't guarantee it. The manager still checks the draft.
+- With openai-whisper 20250625 or newer, the hints are repeated for every 30-second part of the call
+  (`--carry_initial_prompt`); older versions use them at the start of the call. The app checks this by itself.
+- A custom `WHISPER_COMMAND` can use `{prompt}`, for example `... --prompt {prompt}`; with no hints, both words are left out.
+
+#### Faster Whisper on Apple chips (MLX Whisper, optional)
+On a Mac with an Apple chip (M1 to M4), [MLX Whisper](https://pypi.org/project/mlx-whisper/) runs Whisper on the Mac's
+graphics chip and is usually several times faster than the normal `whisper`. The normal one stays installed as the backup.
+```bash
+brew install pipx                   # installs pipx (keeps Python tools in their own space)
+pipx ensurepath                     # then open a new Terminal window
+pipx install mlx-whisper            # installs the "mlx_whisper" command into ~/.local/bin
+mlx_whisper --help | head -3        # check: prints usage
+```
+If `pipx install mlx-whisper` fails on a brand-new Python, try `pipx install --python python3.12 mlx-whisper` (after `brew install python@3.12`).
+
+Then in `config/local.env`:
+```
+WHISPER_ENGINE=mlx
+# optional: WHISPER_MLX_COMMAND=/Users/you/.local/bin/mlx_whisper   (if the app can't find it; run: which mlx_whisper)
+# optional: WHISPER_MODEL=turbo   (large-v3-turbo: more accurate, still fast on MLX, about 1.6 GB)
+```
+Stop Tomcat and run `./run.sh` again. The first call downloads the MLX model once from Hugging Face
+(`small` is about 480 MB); after that it runs offline. The draft's "Draft first written by" line then says "MLX Whisper small".
+
+How the app chooses:
+- `WHISPER_ENGINE=mlx` and `mlx_whisper` found: MLX Whisper is used, with the same hint words and language.
+- `mlx_whisper` not found, or it fails on a call (for example the model couldn't be downloaded): the normal `whisper` is used, so nothing breaks.
+- `WHISPER_MODEL` is mapped to the MLX model: `small` -> `mlx-community/whisper-small-mlx`, `base` -> `mlx-community/whisper-base-mlx`,
+  `turbo` -> `mlx-community/whisper-large-v3-turbo`. To pick another, set `WHISPER_MLX_MODEL` to its Hugging Face name or a local folder.
+- A custom `WHISPER_COMMAND` with `{input}` is always used first (for whisper.cpp or others).
+
+On a server: MLX only works on Apple chips. On a deployed Linux server with an NVIDIA graphics card,
+[faster-whisper](https://github.com/SYSTRAN/faster-whisper) (or its `whisper-ctranslate2` command) is the better choice.
+Plug it in with a custom `WHISPER_COMMAND` using `{input}`, `{outdir}`, `{model}`, `{language}` and `{prompt}`.
+
+Limitation (worth saying in the demo): even with MLX, an hour-long call can't be turned into text in 1 to 2 minutes on a laptop.
+Expect several minutes for the transcript (it depends on the chip and the model), plus a few minutes for Llama to write the draft.
+The page updates by itself, so the manager can leave it and come back.
 
 ## 3. Build (Maven)
 From the project root:
@@ -150,7 +272,57 @@ mvn clean package
 ```
 Copy `target/checklist-management-system.war` to your Tomcat `webapps/` folder, start Tomcat if not running (`bin/startup.sh` or `bin\startup.bat`), then open http://localhost:8080/checklist-management-system/login.
 
-## 5. Demo login credentials (local only)
+## 5. Demo data (v5.2): ready-made demo for showing the app
+Plain Indian names and everyday compliance work, so the app looks like a real firm's: 2 clients with 2 projects each,
+4 checklist templates, items in every status (two of them overdue), sample PDFs with versions, review comments, client answers,
+Project Activity and Audit Logs. Everything is made up: emails end in `.test` (no alert email can reach anyone) and there are
+no real PAN, GSTIN, Aadhaar or bank numbers. It only adds rows; your own users and projects are not touched.
+
+**Load it (macOS/Linux, from the project folder):**
+```bash
+bash database/v5_2_setup.sh               # backup to old-zips/, archive time fix, sample PDFs to UPLOAD_DIR, demo data
+bash database/v5_2_setup.sh --remove-demo # backup, then take the demo out again
+```
+**Windows** (Command Prompt, from the project folder; use your UPLOAD_DIR if you set one):
+```bat
+mysqldump -u root -p checklist_mgmt > old-zips\db-backup-before-demo.sql
+mysql -u root -p checklist_mgmt < database\fix_v5_2_old_archive_times.sql
+mkdir "%USERPROFILE%\checklist-uploads"
+copy database\demo_files\*.pdf "%USERPROFILE%\checklist-uploads\"
+mysql -u root -p checklist_mgmt < database\demo_data.sql
+```
+Running `demo_data.sql` again does nothing (it says the demo is already there). For a fresh demo:
+`demo_data_remove.sql`, then `demo_data.sql` again. The remove script stops without changing anything if a demo person
+was used in one of your own projects. `tests/make_demo_data.py` rebuilds the SQL and PDFs if the demo needs changes.
+
+**Demo logins** (all use the password `Demo@2026`):
+
+| Role | Name | Email |
+|---|---|---|
+| Admin | Kiran Kumar | kiran.kumar@compliancegroup.test |
+| Manager | Priya Sharma (manages all 4 projects) | priya.sharma@compliancegroup.test |
+| Employee | Rahul Reddy, GST Associate | rahul.reddy@compliancegroup.test |
+| Employee | Anjali Rao, Senior Associate, TDS | anjali.rao@compliancegroup.test |
+| Employee | Sai Teja Goud, Associate | saiteja.goud@compliancegroup.test |
+| Employee | Divya Nair, CS Associate | divya.nair@compliancegroup.test |
+| Employee | Arjun Varma, Junior Associate | arjun.varma@compliancegroup.test |
+| Employee | Harish Babu (deactivated: left the company) | harish.babu@compliancegroup.test |
+| Client | Lakshmi Prasad, Sri Lakshmi Textiles Pvt Ltd | lakshmi.prasad@srilakshmitextiles.test |
+| Client | Mohammed Imran, Hyderabad Agro Foods | imran@hyderabadagrofoods.test |
+
+**Projects:**
+
+| Code | Project | Client | Status | Story to show |
+|---|---|---|---|---|
+| PRJ-2026-1001 | GST Annual Return FY 2025-26 | Sri Lakshmi Textiles | In Progress, due 31 Dec | Approved items, a change request on the GSTR-2B reconciliation (overdue), an item under review, the client asking for March GSTR-1 |
+| PRJ-2026-1002 | TDS Return Q3 FY 2026-27 (Oct to Dec) | Sri Lakshmi Textiles | In Progress, due 31 Jan | Vendor payments waiting in the Review Queue |
+| PRJ-2026-1003 | GST Registration: Medchal Warehouse | Hyderabad Agro Foods | In Progress, due 10 Jan | Electricity bill v1 sent back, v2 approved; ARN shared and accepted by the client; one step Not Applicable; certificate step overdue |
+| PRJ-2026-1004 | Annual ROC Filing FY 2025-26 (AOC-4 and MGT-7) | Hyderabad Agro Foods | Not Started, due 13 Feb | Just set up: first items assigned |
+
+Client calls has no demo entry, because a call needs a real recording: upload a short real call during the demo.
+Two items are overdue on purpose; more become overdue as the days pass after 21 Dec 2026.
+
+## 6. Older demo login credentials (local only, from sample_data.sql)
 | Role | Email | Password |
 |---|---|---|
 | Admin | admin@checklist.local | Admin@123 |
@@ -214,15 +386,21 @@ Additional demo users (password `Manager@123` / `Employee@123`): `priya.shah@che
 - Project Activity (unchanged) plus Central Audit Logs (Admin: everything; Manager: own actions and projects), 10 per page, read-only
 - Deactivation needs a reason (15+ characters); history kept
 
+### Settings, emails and Client calls (v5)
+- Settings for all 4 roles (clients included): change password (current, new, confirm; same password rules; audited) and email alert switches, each role seeing only its own alerts
+- Alert emails through SMTP, off until `config/local.env` has SMTP settings; respects each person's switches
+- Client calls (Manager menu; Admin can view all, read only): upload a recording (also from a project's Client calls tab), local Whisper transcript with times, Llama draft (summary, requirements, documents the client must provide, dates, open questions, each line linked to its time in the call), edit, approve, then create a project from it (with a team picker showing each employee's other projects and open items) or add it to an existing project
+- Employees on the project team see only the approved requirements; clients never see recordings, transcripts or drafts; recordings are kept in `UPLOAD_DIR/calls`
+- Manager dashboard: "calls waiting for review" count
+
 ### Password reset
 - "Forgot password?" emails a one-time link (15 minutes, single use, only a hash stored, older links cancelled, max 3 per 15 minutes per account); same answer whether or not the email has an account
 
 ## Known limitations
-- AI suggestions (plan day 13) are not built; they need company approval and credentials first.
-- Password reset email needs SMTP settings; it was tested with a local test mail server, not a real provider.
+- The AI for Client calls (Whisper and Ollama) must be installed on the computer; it was tested with stand-in programs, not the real models.
+- Emails need SMTP settings; they were tested with a local test mail server, not a real provider.
 - "Remember me" remembers the email address only (not an auth token).
 - Most lists show all matching records (only Audit Logs are paginated).
-- Settings are informational.
 - Demo data is clearly seeded by `database/sample_data.sql`.
 - Not a certified regulatory system: no FDA, GxP or 21 CFR Part 11 compliance is claimed.
 

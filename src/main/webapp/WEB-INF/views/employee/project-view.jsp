@@ -51,6 +51,22 @@
                 <c:set var="claimReturn" value="/employee/projects/${project.id}"/>
                 <%@ include file="/WEB-INF/views/employee/item-table.jspf" %>
             </div>
+            <c:if test="${not empty approvedCalls}">
+                <div class="card" id="clientRequirements" style="margin-top:20px;">
+                    <div class="card-header"><div><h3>Client requirements</h3><p>What the client asked for on calls, checked and approved by your manager.</p></div></div>
+                    <div class="card-body">
+                        <c:set var="noSeek" value="${true}"/>
+                        <c:forEach var="ac" items="${approvedCalls}">
+                            <div class="req-card">
+                                <h4 style="margin:0 0 4px;"><c:out value="${ac.call.title}"/></h4>
+                                <p class="small muted" style="margin:0 0 12px;"><c:out value="${ac.call.callDateText}"/> &middot; approved by <c:out value="${ac.call.approvedByName}"/></p>
+                                <c:set var="call" value="${ac.call}"/><c:set var="sections" value="${ac.sections}"/>
+                                <%@ include file="/WEB-INF/views/calls/draft-read.jspf" %>
+                            </div>
+                        </c:forEach>
+                    </div>
+                </div>
+            </c:if>
         </main>
     </div>
 </div>
